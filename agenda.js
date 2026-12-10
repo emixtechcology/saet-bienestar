@@ -5,18 +5,33 @@ async function moverSemana(n){S.semana=n?mas(S.semana,7*n):lunes(new Date());con
  if(a<S.rango.desde||b>S.rango.hasta){try{await cargar(S.semana)}catch(e){toast(e.message)}}pintar()}
 const navSemana=()=>`<div class="fila"><button class="btn sec ch" onclick="moverSemana(-1)" aria-label="Semana anterior">${ic('izq')}</button><button class="btn sec ch" onclick="moverSemana(0)">Hoy</button><button class="btn sec ch" onclick="moverSemana(1)" aria-label="Semana siguiente">${ic('der')}</button><b class="serif" style="font-size:16px">${fechaTxt(iso(S.semana))} – ${fechaTxt(iso(mas(S.semana,6)))}</b></div>`;
 const zonasVisibles=()=>[...new Set(S.personal.map(p=>p.zona).filter(Boolean))].sort();
+const rolDe=id=>(S.personal.find(p=>p.id===id)||(id===S.user.id?S.user:{})).rol||'servidor';
 function vAgenda(){
- const f=S.f,q=(f.q||'').toLowerCase();
- const sem=deSemana().filter(a=>(!f.zona||a.zona===f.zona)&&(!f.est||estado(a)===f.est)&&(!q||(a.titulo+a.asignadoNombre+a.lugar).toLowerCase().includes(q)));
- $('#vista').innerHTML=`<div class="filtros">${navSemana()}<span class="sp"></span>
+ const f=S.f,q=(f.q||'').toLowerCase(),vista=S.agVista||'general';
+ const sem=deSemana().filter(a=>(!f.zona||a.zona===f.zona)&&(!f.est||estado(a)===f.est)&&(!f.cargo||rolDe(a.asignadoA)===f.cargo)&&(!q||(a.titulo+a.asignadoNombre+a.lugar).toLowerCase().includes(q)));
+ const cargos=CARGOS_EV.filter(([k])=>RANGO[k]>=RANGO[S.user.rol]||S.user.rol==='admin');
+ $('#vista').innerHTML=`<div class="filtros">${navSemana()}<span class="sp"></span><div class="seg"><button class="${vista==='general'?'on':''}" onclick="S.agVista='general';vAgenda()">General</button><button class="${vista==='cargo'?'on':''}" onclick="S.agVista='cargo';vAgenda()">${ic('perfil')}Por cargo</button></div></div>
+ <div class="filtros">
+  <select onchange="S.f.cargo=this.value;vAgenda()" aria-label="Cargo"><option value="">Todos los cargos</option>${cargos.map(([k,t])=>`<option value="${k}" ${f.cargo===k?'selected':''}>${t}</option>`).join('')}</select>
   <input placeholder="Buscar…" value="${esc(f.q||'')}" onchange="S.f.q=this.value;vAgenda()">
   ${S.user.rol!=='encargado'?`<select onchange="S.f.zona=this.value;vAgenda()"><option value="">Todas las zonas</option>${zonasVisibles().map(z=>`<option ${f.zona===z?'selected':''}>${esc(z)}</option>`).join('')}</select>`:''}
   <select onchange="S.f.est=this.value;vAgenda()"><option value="">Todo estatus</option>${['Pendiente','Vencida','Con evidencia','Validada','Rechazada'].map(e=>`<option ${f.est===e?'selected':''}>${e}</option>`).join('')}</select>
   <button class="btn sec" onclick="ir('carga')">${ic('carga')}Carga masiva</button><button class="btn oro" onclick="planearIA()">${ic('ia')}Planear con IA</button><button class="btn" onclick="nuevaActividad()">${ic('mas')}Nueva actividad</button></div>
- <div class="semana">${dias7().map(d=>{const k=iso(d),l=agruparEquipo(sem.filter(a=>a.fecha===k)).sort((a,b)=>a.hora.localeCompare(b.hora)),ab=S.f.abierto===k;
+ ${vista==='cargo'?agendaPorCargo(sem,cargos):`<div class="semana">${dias7().map(d=>{const k=iso(d),l=agruparEquipo(sem.filter(a=>a.fecha===k)).sort((a,b)=>a.hora.localeCompare(b.hora)),ab=S.f.abierto===k;
   return`<div class="col ${k===hoy()?'hoy':''}"><header><span>${d.toLocaleDateString('es-MX',{weekday:'long'})}</span><b>${d.getDate()}</b></header>
   ${(ab?l:l.slice(0,6)).map(a=>`<button class="chip e-${cls(estado(a))}" onclick="detalle('${a.id}')"><b>${horarioTxt(a)?esc(horarioTxt(a))+' · ':''}${esc(a.titulo)}</b><span>${a.n>1?`${ic('perfil')} Equipo de ${a.n} personas`:esc(a.asignadoNombre)}</span></button>`).join('')}
-  ${l.length>6&&!ab?`<button class="mas" onclick="S.f.abierto='${k}';vAgenda()">+ ${l.length-6} más</button>`:''}${l.length?'':'<div class="mute sm" style="padding:4px">Sin actividades</div>'}</div>`}).join('')}</div>`;
+  ${l.length>6&&!ab?`<button class="mas" onclick="S.f.abierto='${k}';vAgenda()">+ ${l.length-6} más</button>`:''}${l.length?'':'<div class="mute sm" style="padding:4px">Sin actividades</div>'}</div>`}).join('')}</div>`}`;
+}
+/* Agenda por cargo: cada cargo como carpeta, con una fila por persona y sus actividades de la semana día por día */
+function agendaPorCargo(sem,cargos){
+ const dias=dias7().map(iso);
+ const html=cargos.map(([k,t])=>{const l=sem.filter(a=>rolDe(a.asignadoA)===k);if(!l.length)return'';
+  const per={};l.forEach(a=>(per[a.asignadoA]=per[a.asignadoA]||{nombre:a.asignadoNombre,zona:a.zona||a.region,acts:[]}).acts.push(a));
+  const ok=l.filter(hecha).length,ex=l.filter(a=>a.fecha<=hoy()).length,pc=ex?Math.round(l.filter(a=>a.fecha<=hoy()&&hecha(a)).length/ex*100):null;
+  return`<details class="card cargo-ag" ${S.agAbierto===k||cargos.length<3?'open':''} ontoggle="if(this.open)S.agAbierto='${k}'"><summary>${svgCarpeta}<div class="sp"><b>${t}</b><div class="sm mute">${Object.keys(per).length} personas · ${l.length} actividades · ${ok} con evidencia</div></div>${pc!=null?`<b class="serif" style="font-size:20px;color:var(--${pc>=80?'ok':pc>=50?'warn':'bad'})">${pc}%</b>`:''}</summary>
+  <div class="tabla"><table class="tr ag-cargo"><tr><th>Persona</th>${dias.map(d=>`<th class="${d===hoy()?'hoy':''}">${new Date(d+'T12:00').toLocaleDateString('es-MX',{weekday:'short',day:'numeric'})}</th>`).join('')}</tr>
+  ${Object.values(per).sort((a,b)=>(a.zona+a.nombre).localeCompare(b.zona+b.nombre)).map(p=>`<tr><td class="persona-c"><b>${esc(p.nombre)}</b><div class="sm mute">${esc(p.zona||'')}</div></td>${dias.map(d=>`<td class="${d===hoy()?'hoy':''}">${p.acts.filter(a=>a.fecha===d).sort((a,b)=>(a.hora||'').localeCompare(b.hora||'')).map(a=>`<button class="mini-act e-${cls(estado(a))}" onclick="detalle('${a.id}')" title="${esc(a.titulo)}">${horarioTxt(a)?`<small>${esc(bloquesDe(a)[0].inicio)}</small> `:''}${esc(a.titulo)}</button>`).join('')}</td>`).join('')}</tr>`).join('')}</table></div></details>`}).join('');
+ return html||'<div class="card vacio">No hay actividades con estos filtros esta semana.</div>';
 }
 
 /* En la semana, una tarjeta por actividad en equipo ("Equipo de 7 personas") en lugar de una por persona */
