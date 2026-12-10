@@ -102,7 +102,7 @@ async function api(accion,datos={},ms=45000,rid){
   if(intento<max&&!(falla==='red'&&navigator.onLine===false)){
    if(intento===1&&Date.now()-avisoDemanda>30000&&falla!=='red'){avisoDemanda=Date.now();try{toast('Hay mucha gente conectada. Seguimos intentando…')}catch(e){}}
    await dormir(ESPERAS[intento]*(0.6+Math.random()*0.8));continue}
-  const x=new Error(falla==='red'||falla==='lento'?'Sin conexión con el servidor. Revisa tu señal e intenta de nuevo.':'El sistema tiene mucha demanda en este momento. Intenta de nuevo en un minuto.');
+  const x=new Error(falla==='lento'?'El servidor tardó demasiado en responder. Intenta de nuevo en un momento.':falla==='red'?(navigator.onLine===false?'Sin conexión: revisa tu señal e intenta de nuevo.':'El servidor no respondió. Si tu internet funciona, puede ser un error en Apps Script: el administrador puede abrir la liga de la API en el navegador para ver el diagnóstico.'):'El sistema tiene mucha demanda en este momento. Intenta de nuevo en un minuto.');
   x.red=true;x.temporal=true;throw x;
  }
 }
