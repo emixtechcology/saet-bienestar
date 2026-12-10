@@ -32,7 +32,7 @@ async function formaRegistro(){
   <p class="sm" id="rkz" style="margin:6px 2px 0" aria-live="polite"></p></div>
  <div class="fila" style="margin-bottom:14px"><span class="av g" id="selfiePrev">${ic('perfil')}</span><div><label>Foto tipo selfie *</label>
   <label class="btn sec ch" style="display:inline-flex;margin:0">Tomar foto<input type="file" accept="image/*" capture="user" class="hide" onchange="tomarSelfie(this,'selfiePrev')"></label></div></div>
- <div class="campo"><label for="rpu">Puesto *</label><select id="rpu"><option value="">Servidor de la Nación</option><option value="UBA">UBA</option></select></div>
+ <div class="campo"><label for="rpu">Puesto *</label><select id="rpu"><option value="">Servidor de la Nación</option><option value="Capturista">Capturista del Programa</option><option value="UBA">Promotor UBA</option></select></div>
  <div class="campo"><label>Nombre completo *</label><input id="rn"></div>
  <div class="campo"><label>CURP *</label><input id="rc" maxlength="18" style="text-transform:uppercase"></div>
  <div class="dos"><div class="campo"><label>Correo</label><input id="re" type="email"></div><div class="campo"><label>Teléfono</label><input id="rt" inputmode="tel"></div></div>

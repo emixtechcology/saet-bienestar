@@ -85,7 +85,7 @@ function kpis(t){return`<div class="kpis">
 function cabecera(titulo,r,sub){return`<header class="doc-cab"><img src="${LOGO}" alt=""><div class="sp"><small>${NOMBRE} · Reporte de avance territorial</small><h2>${esc(titulo)}</h2><p>${periodoTxt(r)}${sub?' · '+sub:''}</p></div></header>`}
 function docReporte(r,iaTexto,paquete){
  const A=r.alcance,t=r.total,est=A.tipo==='estado',reg=A.tipo==='region',zon=A.tipo==='zona';
- const zonas=r.zonas,personas=r.personas.filter(p=>p.rol==='servidor'||p.rol==='encargado'||p.rol==='monitor');
+ const zonas=r.zonas,personas=r.personas.filter(p=>p.rol!=='admin'&&p.rol!=='regional');
  const hijos=est?r.regiones:reg?zonas:personas;
  const conAct=personas.filter(p=>p.exigibles>=2);
  const destacados=conAct.slice().sort((a,b)=>b.cumplimiento-a.cumplimiento||b.conEvidencia-a.conEvidencia).slice(0,6);

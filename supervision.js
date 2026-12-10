@@ -22,12 +22,12 @@ function filtraSup(p,f){return !f||(f==='sinEvidencia'?p.exigibles>0&&p.conEvide
 function nivelesSup(R){const u=S.user,t=tipoAlcance(R);return t==='estado'?[['region','Por región'],['zona','Por municipio'],['persona','Por persona']]:t==='region'?[['zona','Por municipio'],['persona','Por persona']]:[['persona','Por persona']]}
 function agruparSup(personas,clave){
  const g={},sumar=['asignadas','exigibles','conEvidencia','vencidas','evConfiables','evRevisar','evSospechosas','duplicadas','supervisiones'];
- personas.forEach(p=>{const k=(clave==='region'?p.region:p.zona)||'Monitores',x=g[k]=g[k]||{nombre:k,region:p.region,personas:0,conActividad:0,sinEvidencia:0,servidores:0,snSup:0};
+ personas.forEach(p=>{const k=(clave==='region'?p.region:p.zona)||'Mandos de la región',x=g[k]=g[k]||{nombre:k,region:p.region,personas:0,conActividad:0,sinEvidencia:0,servidores:0,snSup:0};
   x.personas++;if(p.asignadas)x.conActividad++;if(p.exigibles>0&&p.conEvidencia===0)x.sinEvidencia++;sumar.forEach(f=>x[f]=(x[f]||0)+(p[f]||0));if(p.rol==='servidor'){x.servidores++;if(p.supervisado)x.snSup++}});
  return Object.values(g).map(x=>{x.avance=x.exigibles?Math.round(x.conEvidencia/x.exigibles*100):null;
   const resp=S.personal.find(q=>clave==='region'?q.rol==='regional'&&q.region===x.nombre:q.rol==='encargado'&&q.zona===x.nombre);x.responsable=resp?resp.nombre:'';return x});
 }
-function entrarGrupo(nombre){const R=S.sup;if(nombre==='Monitores')return;
+function entrarGrupo(nombre){const R=S.sup;if(nombre==='Mandos de la región')return;
  if(R.agrupar==='region'){R.sel='r:'+nombre;R.agrupar='zona'}else{R.sel='z:'+nombre;R.agrupar='persona'}
  vSupervision()}
 function pintarSupervision(){
@@ -38,8 +38,8 @@ function pintarSupervision(){
   .sort((a,b)=>R.orden==='nombre'?a.nombre.localeCompare(b.nombre):R.orden==='sospechosas'?b.evSospechosas-a.evSospechosas:((a.avance??101)-(b.avance??101))||b.vencidas-a.vencidas);
  const s=k=>todas.reduce((t,p)=>t+(p[k]||0),0),ex=s('exigibles'),av=ex?Math.round(s('conEvidencia')/ex*100):null;
  const cont=f=>todas.filter(p=>filtraSup(p,f)).length,u=S.user;
- const roles=[['','Todos los roles'],['servidor','Servidores de la Nación'],['encargado','Enlaces municipales'],['monitor','Monitores'],...(u.rol==='admin'?[['regional','Regionales']]:[])];
- const grupos=R.agrupar==='persona'?null:agruparSup(l,R.agrupar).sort((a,b)=>R.orden==='nombre'?a.nombre.localeCompare(b.nombre):R.orden==='sospechosas'?b.evSospechosas-a.evSospechosas:(a.avance??101)-(b.avance??101)).sort((a,b)=>(a.nombre==='Monitores')-(b.nombre==='Monitores'));
+ const roles=[['','Todos los roles'],['servidor','Servidores de la Nación'],['encargado','Enlaces municipales'],['monitor','Mandos de la región'],['enlacereg','Enlaces regionales'],['subregional','Subregionales'],...(u.rol==='admin'?[['regional','Directores regionales']]:[])];
+ const grupos=R.agrupar==='persona'?null:agruparSup(l,R.agrupar).sort((a,b)=>R.orden==='nombre'?a.nombre.localeCompare(b.nombre):R.orden==='sospechosas'?b.evSospechosas-a.evSospechosas:(a.avance??101)-(b.avance??101)).sort((a,b)=>(a.nombre==='Mandos de la región')-(b.nombre==='Mandos de la región'));
  const migas=R.sel?`<div class="migas"><button onclick="S.sup.sel='';S.sup.agrupar='';vSupervision()">${u.rol==='admin'?'Todo el estado':'Toda mi región'}</button>${R.sel.startsWith('z:')&&u.rol==='admin'?`<span>›</span><button onclick="S.sup.sel='r:${esc((S.zonas.find(z=>'z:'+z.zona===R.sel)||{}).region||'')}';S.sup.agrupar='zona';vSupervision()">${esc((S.zonas.find(z=>'z:'+z.zona===R.sel)||{}).region||'')}</button>`:''}<span>›</span><b>${esc(R.sel.slice(2))}</b></div>`:'';
  el.innerHTML=`${migas}<div class="tiles2">
   <div class="tile2"><b>${todas.length}</b><span>Personas</span></div>
@@ -61,7 +61,7 @@ function pintarSupervision(){
 }
 function tablaGrupos(g,clave){const reg=clave==='region';
  return`<p class="sm mute" style="margin:0 0 8px 4px">${g.length} ${reg?'regiones':'municipios y subregiones'} · toca uno para ver ${reg?'sus municipios':'a su gente'}.</p><div class="card tabla"><table class="tr sup"><tr><th>${reg?'Región':'Municipio / subregión'}</th><th>Personas<br><small>con act. / total</small></th><th style="min-width:170px">Avance</th><th>Sin evidencia</th><th>Vencidas</th><th>Evidencias<br><small>✓ ◆ ▲</small></th><th>Repetidas</th><th>Visitas de<br>supervisión</th><th>Servidores<br>supervisados</th></tr>
- ${g.map(x=>`<tr ${x.nombre==='Monitores'?'':`class="clic" title="Ver detalle" onclick="entrarGrupo('${esc(x.nombre)}')"`}><td class="persona-c"><b>${esc(x.nombre)}</b><div class="sm mute">${x.responsable?(reg?'Regional: ':'Enlace: ')+esc(x.responsable):reg?'':esc(x.region||'')}</div></td>
+ ${g.map(x=>`<tr ${x.nombre==='Mandos de la región'?'':`class="clic" title="Ver detalle" onclick="entrarGrupo('${esc(x.nombre)}')"`}><td class="persona-c"><b>${esc(x.nombre)}</b><div class="sm mute">${x.responsable?(reg?'Regional: ':'Enlace: ')+esc(x.responsable):reg?'':esc(x.region||'')}</div></td>
   <td>${num(x.conActividad)} / ${num(x.personas)}</td><td>${x.asignadas?semaforoChip(x.avance)+`<div class="sm mute">${x.conEvidencia} de ${x.exigibles} exigibles</div>`:'<span class="sm mute">Sin actividades</span>'}</td>
   <td>${x.sinEvidencia?`<b style="color:var(--bad)">${x.sinEvidencia}</b>`:0}</td><td>${x.vencidas?`<b style="color:var(--bad)">${x.vencidas}</b>`:0}</td>
   <td class="nowrap"><span class="vn ok">✓${x.evConfiables}</span> <span class="vn warn">◆${x.evRevisar}</span> <span class="vn bad">▲${x.evSospechosas}</span></td>

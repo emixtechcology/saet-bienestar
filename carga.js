@@ -11,7 +11,7 @@ const normT=t=>String(t??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'
 
 /* ── Alcance del usuario: zonas y personas que puede asignar ── */
 function zonasCarga(){const u=S.user;return S.zonas.filter(z=>u.rol==='admin'||(u.rol==='regional'&&z.region===u.region)||(u.rol==='encargado'&&z.zona===u.zona))}
-function personasCarga(){const u=S.user,roles=u.rol==='admin'?['servidor','encargado','monitor','regional']:u.rol==='regional'?['servidor','encargado']:['servidor'];
+function personasCarga(){const u=S.user,roles=u.rol==='admin'?['servidor','encargado','monitor','enlacereg','subregional','regional']:u.rol==='regional'?['servidor','encargado','monitor','enlacereg','subregional']:['servidor'];
  return S.personal.filter(p=>p.id!==u.id&&roles.includes(p.rol)).sort((a,b)=>(a.zona+a.nombre).localeCompare(b.zona+b.nombre))}
 const etiquetaPersona=p=>`${p.nombre} — ${p.curp}`;
 

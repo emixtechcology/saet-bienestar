@@ -1,5 +1,5 @@
 /* SAET Bienestar · Visitas de supervisión de los mandos
-   Lo usan: Regionales, Enlaces municipales y Monitores (el Administrador las ve y valida).
+   Lo usan: Directores regionales, Subregionales, Enlaces regionales, Monitores y Enlaces municipales (el Administrador las ve y valida).
    Un mando elige una actividad de sus servidores o a quiénes va a supervisar ("Voy a supervisar hoy esta"),
    va a campo y registra la visita con fotos, lista de revisión y una calificación por servidor.
    Su superior la valida. Los servidores de la nación no ven estas visitas. */
@@ -9,12 +9,12 @@ const TIPOS_VISITA_SUP=['Supervisión de ruta','Acompañamiento','Capacitación'
 const REVISION_SUP=[['ruta','¿Estaba en su ruta o actividad?'],['identificacion','¿Portaba identificación o chaleco?'],['material','¿Traía su material de trabajo?'],['registro','¿Está registrando en su sistema?'],['trato','¿Buen trato con la población?']];
 const CALIF=['Bien','Regular','Requiere apoyo'];
 const esSup=a=>!!a&&a.tipo===TIPO_SUP;
-const esMando=()=>['admin','regional','encargado','monitor'].includes(S.user.rol);
+const esMando=()=>['admin','regional','encargado',...MANDOS_CAMPO].includes(S.user.rol);
 const objetivoDe=a=>{try{return JSON.parse(a&&a.objetivo||'{}')}catch(e){return{}}};
 const detalleDe=e=>{try{return JSON.parse(e&&e.detalle||'{}')}catch(x){return{}}};
 const normCal=c=>c==='Bien'?'ok':c==='Regular'?'warn':'bad';
 /* Quién valida: nadie su propia evidencia; las visitas de supervisión, el regional (a enlaces y monitores) o el administrador */
-function puedeValidarEv(e,a){if(!e||!jefe()||e.usuarioId===S.user.id)return false;if(!esSup(a))return true;
+function puedeValidarEv(e,a){if(!e||!jefe()||e.usuarioId===S.user.id)return false;const du=S.personal.find(p=>p.id===e.usuarioId);if(du&&RANGO[S.user.rol]>=RANGO[du.rol])return false;if(!esSup(a))return true;
  if(S.user.rol==='admin')return true;const sup=S.personal.find(p=>p.id===a.asignadoA);return S.user.rol==='regional'&&!!sup&&sup.rol!=='regional'}
 
 function vCampo(){
@@ -63,7 +63,7 @@ function pintarPlanSup(){
  ${P.ahora?'':`<div class="dos"><div class="campo"><label>Fecha de la visita *</label><input type="date" id="sF" value="${P.fecha}" min="${hoy()}" onchange="S.planSup.fecha=this.value;S.planSup.act='';pintarPlanSup()"></div><div class="campo"><label>Horario <span class="mute">(opcional)</span></label>${editorHorarios('sH')}</div></div>`}
  <div class="campo"><label>¿Qué vas a supervisar? *</label><div class="seg"><button class="${P.modo==='act'?'on':''}" onclick="S.planSup.modo='act';pintarPlanSup()">Una actividad</button><button class="${P.modo==='sv'?'on':''}" onclick="S.planSup.modo='sv';pintarPlanSup()">A uno o varios servidores</button></div></div>
  ${P.modo==='act'?`<div class="lista sup-lista">${acts.map(x=>`<label class="${P.act===x.actividadId?'on':''}"><input type="radio" name="sAct" ${P.act===x.actividadId?'checked':''} onchange="S.planSup.act='${x.actividadId}';pintarPlanSup()"><span class="sp"><b>${esc(x.titulo)}</b><br><small class="mute">${esc(String(x.horarios||'').replace(/\|/g,' y ').replace(/-/g,'–')||'Sin hora')} · ${esc(x.lugar||x.zona||'')} · ${x.personas.length===1?esc(x.personas[0].nombre):x.personas.length+' servidores'}</small></span></label>`).join('')||`<div class="vacio sm">Tus servidores no tienen actividades el ${fechaTxt(P.fecha)}. Elige “A uno o varios servidores”.</div>`}</div>`
- :`<input placeholder="Buscar servidor o municipio…" value="${esc(P.q)}" oninput="S.planSup.q=this.value;clearTimeout(S.tq);S.tq=setTimeout(pintarPlanSup,250)" style="margin-bottom:8px"><div class="lista sup-lista">${svs.map(s=>`<label><input type="checkbox" ${P.sv.has(s.id)?'checked':''} onchange="this.checked?S.planSup.sv.add('${s.id}'):S.planSup.sv.delete('${s.id}');$('#sCnt').textContent=S.planSup.sv.size"><span class="sp">${esc(s.nombre)}<br><small class="mute">${esc(s.puesto==='UBA'?'UBA':'Servidor de la Nación')} · ${esc(s.zona)}</small></span></label>`).join('')||'<div class="vacio sm">Sin servidores con ese nombre.</div>'}</div><p class="sm mute" style="margin:6px 2px 0"><b id="sCnt">${P.sv.size}</b> seleccionados</p>`}
+ :`<input placeholder="Buscar servidor o municipio…" value="${esc(P.q)}" oninput="S.planSup.q=this.value;clearTimeout(S.tq);S.tq=setTimeout(pintarPlanSup,250)" style="margin-bottom:8px"><div class="lista sup-lista">${svs.map(s=>`<label><input type="checkbox" ${P.sv.has(s.id)?'checked':''} onchange="this.checked?S.planSup.sv.add('${s.id}'):S.planSup.sv.delete('${s.id}');$('#sCnt').textContent=S.planSup.sv.size"><span class="sp">${esc(s.nombre)}<br><small class="mute">${esc(PUESTOS[s.puesto||'']||PUESTOS[''])} · ${esc(s.zona)}</small></span></label>`).join('')||'<div class="vacio sm">Sin servidores con ese nombre.</div>'}</div><p class="sm mute" style="margin:6px 2px 0"><b id="sCnt">${P.sv.size}</b> seleccionados</p>`}
  <div class="dos" style="margin-top:12px"><div class="campo"><label>Lugar</label><input id="sL" placeholder="Si es distinto al de la actividad"></div><div class="campo"><label>Notas</label><input id="sN" placeholder="Ej. revisar avance del censo"></div></div>
  <button class="btn grande" onclick="guardarPlanSup(this)">${P.ahora?'Continuar: tomar fotos y revisar':'Guardar en mi agenda'}</button>`,640);
 }

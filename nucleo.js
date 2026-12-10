@@ -14,8 +14,12 @@ const hoy = ()=>iso(new Date());
 const fechaTxt = s=>{const d=new Date(s.slice(0,10)+'T12:00');return d.toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'})};
 const jefe = ()=>['admin','regional','encargado'].includes(S.user.rol);
 /* Nombres de los cargos (la estructura de la Delegación) */
-Object.assign(ROL,{regional:'Director(a) regional',encargado:'Enlace municipal',monitor:'Monitor',servidor:'Servidor de la Nación'});
-const rolTxt=p=>p&&p.rol==='servidor'&&p.puesto==='UBA'?'UBA':ROL[p&&p.rol]||'';
+Object.assign(ROL,{regional:'Director(a) regional',subregional:'Subregional',enlacereg:'Enlace regional',monitor:'Monitor',encargado:'Enlace municipal',servidor:'Servidor de la Nación'});
+/* Línea de mando: Administrador → Directores regionales → Subregionales (solo Centro), Enlaces regionales y Monitores → Enlaces municipales → Servidores de la Nación, Capturistas y Promotores UBA */
+const RANGO={admin:0,regional:1,subregional:2,enlacereg:2,monitor:2,encargado:3,servidor:4};
+const MANDOS_CAMPO=['subregional','enlacereg','monitor'],esCampo=()=>MANDOS_CAMPO.includes(S.user.rol);
+const PUESTOS={'':'Servidor de la Nación',Capturista:'Capturista del Programa',UBA:'Promotor UBA'};
+const rolTxt=p=>p&&p.rol==='servidor'?PUESTOS[p.puesto||'']||PUESTOS['']:ROL[p&&p.rol]||'';
 const estado = a => a.estatus==='Pendiente'&&a.fecha<hoy()?'Vencida':a.estatus;
 const cls = s=>String(s).replace(/\s/g,'');
 const badge = s=>`<span class="badge b-${cls(s)}">${esc(s)}</span>`;
@@ -174,13 +178,13 @@ function menu(){
  if(jefe()){
   if(r!=='admin'&&S.acts.some(a=>a.asignadoA===S.user.id)) m.push(['tareas','Mis actividades']);
   m.push(['agenda','Agenda'],['evidencias','Evidencias'],['campo','Visitas de supervisión'],['personal','Personal']);
- } else { m.push(['tareas','Mis actividades']); if(r==='monitor') m.push(['campo','Visitas de supervisión']); }
- if(r==='admin') m.push(['monitores','Monitores']);
+ } else { m.push(['tareas','Mis actividades']); if(MANDOS_CAMPO.includes(r)) m.push(['campo','Visitas de supervisión']); }
+ if(r==='admin') m.push(['monitores','Mandos de campo']);
  if(jefe()) m.push(['carga','Carga masiva'],['supervision','Supervisión'],['reportes','Reportes']);
  m.push(['perfil','Mi perfil']);
  return m;
 }
-const TITULOS={inicio:'Inicio',agenda:'Agenda semanal',tareas:'Mis actividades',evidencias:'Evidencias',visitas:'Visitas',campo:'Visitas de supervisión',personal:'Personal',monitores:'Monitores',reportes:'Reportes de avance',supervision:'Supervisión',carga:'Carga masiva de agenda',perfil:'Mi perfil'};
+const TITULOS={inicio:'Inicio',agenda:'Agenda semanal',tareas:'Mis actividades',evidencias:'Evidencias',visitas:'Visitas',campo:'Visitas de supervisión',personal:'Personal',monitores:'Mandos de campo',reportes:'Reportes de avance',supervision:'Supervisión',carga:'Carga masiva de agenda',perfil:'Mi perfil'};
 function ir(v){S.vista=v;S.f={};pintar();window.scrollTo(0,0)}
 function pintar(){
  const pend={personal:S.personal.filter(p=>p.estatus==='Pendiente').length,evidencias:S.evs.filter(e=>e.validacion==='Por validar'&&puedeValidarEv(e,S.acts.find(a=>a.id===e.actividadId))).length,
