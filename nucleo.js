@@ -183,7 +183,7 @@ function menu(){
   m.push(['agenda','Agenda'],['evidencias','Evidencias'],['campo','Visitas de supervisión'],['personal','Personal']);
  } else { m.push(['tareas','Mis actividades']); if(MANDOS_CAMPO.includes(r)) m.push(['campo','Visitas de supervisión']); }
  if(r==='admin') m.push(['monitores','Mandos de campo']);
- if(['admin','regional','monitor'].includes(r)) m.push(['farmacias',r==='monitor'?'Farmacias':'Panel de farmacias']);
+ if(['admin','regional','monitor','subregional'].includes(r)) m.push(['farmacias',['monitor','subregional'].includes(r)?'Farmacias':'Panel de farmacias']);
  if(jefe()) m.push(['carga','Carga masiva'],['supervision','Supervisión'],['reportes','Reportes']);
  else if(MANDOS_CAMPO.includes(r)) m.push(['carga','Carga masiva']);
  m.push(['perfil','Mi perfil']);

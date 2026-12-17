@@ -74,7 +74,7 @@ function demoApi(accion,d){
   const asigD=p=>{if(p.id===u.id)return true;const rg={admin:0,regional:1,subregional:2,enlacereg:2,monitor:2,encargado:3,servidor:4};if(!(rg[p.rol]>rg[u.rol]))return false;
    return u.rol==='admin'||(['regional','monitor','enlacereg'].includes(u.rol)&&p.region===u.region)||(['encargado','subregional'].includes(u.rol)&&p.zona===u.zona)};
   if(accion==='personalCarga') return DB.personal.filter(p=>p.id!==u.id&&asigD(p)).map(({id,nombre,curp,rol,puesto,region,zona,estatus})=>({id,nombre,curp,rol,puesto,region,zona,estatus}));
-  if(accion==='reportarFarmacia'){if(u.rol!=='monitor')throw new Error('Solo los monitores reportan visitas a farmacias');if(!DB.farm)sembrarFarmacias();if(DB.farm.some(f=>f.id===d.id))return{repetida:true};
+  if(accion==='reportarFarmacia'){if(!['monitor','subregional'].includes(u.rol))throw new Error('Solo monitores y subregionales reportan visitas a farmacias');if(!DB.farm)sembrarFarmacias();if(DB.farm.some(f=>f.id===d.id))return{repetida:true};
    const f={...d,monitorId:u.id,monitorNombre:u.nombre,region:u.region,registrado:hoy()+' '+new Date().toTimeString().slice(0,5)};DB.farm.unshift(f);return{farmacia:f}}
   if(accion==='farmacias'){if(!DB.farm)sembrarFarmacias();return DB.farm.filter(f=>u.rol==='admin'||(u.rol==='regional'&&f.region===u.region)||f.monitorId===u.id).map(f=>({...f})).sort((a,b)=>a.fecha<b.fecha?1:-1)}
   if(accion==='eliminarFarmacia'){DB.farm=(DB.farm||[]).filter(f=>f.id!==d.id);return{ok:true}}
@@ -181,7 +181,7 @@ function svgDemo(tipo,txt,c){const t=String(txt).replace(/[<&>"]/g,'');const s=t
 function sembrarFarmacias(){DB.farm=[];const nombres=['Farmacia del Bienestar','Farmacias Similares','Farmacia Guadalajara','Farmacia San Pablo','Farmacia Yza','Farmacia La Popular','Farmacia Santa Cruz'],
  calles=['Av. Gregorio Méndez','Calle Juárez','Calle Hidalgo','Av. Universidad','Calle Morelos','Periférico','Calle 5 de Mayo'],enc=['María López','Carlos Pérez','Ana Hernández','Jorge Díaz','Rosa Martínez','Luis García','Patricia Cruz'],
  hor=['Lunes a sábado de 8:00 a 21:00','Todos los días de 7:00 a 23:00','Lunes a viernes de 9:00 a 20:00','Abierta 24 horas'],cols=['#6B1532','#2F7D5D','#1d4f8c','#B3312B','#7A4B8C'];let n=0;
- DB.personal.filter(p=>p.rol==='monitor'&&p.estatus==='Activo').forEach((m,mi)=>{const zs=DB.zonas.filter(z=>z.region===m.region);if(!zs.length||mi%4===3)return;
+ DB.personal.filter(p=>['monitor','subregional'].includes(p.rol)&&p.estatus==='Activo').forEach((m,mi)=>{const zs=DB.zonas.filter(z=>z.region===m.region&&(m.rol!=='subregional'||z.zona===m.zona));if(!zs.length||mi%4===3)return;
   for(let i=0;i<3+(mi%3);i++){const z=zs[(i+mi)%zs.length],c=COORD_DEMO[z.zona]||[17.99,-92.93],k=(n++),nom=nombres[k%nombres.length]+(k%3?'':' Centro'),d=iso(mas(new Date(),-((k*2)%20)));
    DB.farm.push({id:'FDEMO'+k,fecha:d+' '+String(9+k%8).padStart(2,'0')+':'+String((k*13)%60).padStart(2,'0'),monitorId:m.id,monitorNombre:m.nombre,region:m.region,municipio:z.zona,farmacia:nom,
     direccion:calles[k%calles.length]+' '+(100+k*7)+', Col. Centro',lat:(c[0]+((k%7)-3)*.004).toFixed(6),lng:(c[1]+((k%5)-2)*.004).toFixed(6),precision:String(8+k%20),horario:hor[k%hor.length],

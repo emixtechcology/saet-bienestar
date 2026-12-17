@@ -1,9 +1,10 @@
 /* SAET Bienestar · Visitas a farmacias
-   Lo usa: Monitor (reporta sus visitas) · Director regional (las de su región) · Administrador (todas)
+   Lo usa: Monitor y Subregional (reportan sus visitas) · Director regional (las de su región) · Administrador (todas)
    Reporte: farmacia, municipio, dirección, ubicación GPS, horario, encargado de tienda, su teléfono,
    foto de la reunión y foto de la fachada. Sin señal, el reporte se guarda en el teléfono y se envía solo. */
 
-const puedeFarmacia=()=>S.user.rol==='monitor';
+const REPORTAN_FARM=['monitor','subregional'];
+const puedeFarmacia=()=>REPORTAN_FARM.includes(S.user.rol);
 const mapsUrl=(lat,lng)=>`https://www.google.com/maps?q=${encodeURIComponent(lat+','+lng)}`;
 const ahoraTxt=()=>hoy()+' '+new Date().toTimeString().slice(0,5);
 
@@ -22,20 +23,20 @@ function vFarmacias(){
   api('farmacias').then(l=>{S.farm=l;if(S.vista==='farmacias')vFarmacias()}).catch(e=>{if(!S.farm&&S.vista==='farmacias')$('#vista').innerHTML=`<div class="vacio">${esc(e.message)}<br><button class="btn sec" onclick="S.farmT=0;vFarmacias()">Reintentar</button></div>`});
   if(!S.farm)return;
  }
- if(S.user.rol!=='monitor') return panelFarmacias();
+ if(!puedeFarmacia()) return panelFarmacias();
  const f=S.f,u=S.user,q=normT(f.q||''),todas=listaFarmacias();
  const desde=f.per==='semana'?iso(lunes(new Date())):f.per==='mes'?hoy().slice(0,8)+'01':'';
  const l=todas.filter(x=>(!f.mun||x.municipio===f.mun)&&(!f.mon||x.monitorId===f.mon)&&(!desde||x.fecha.slice(0,10)>=desde)&&(!q||normT(x.farmacia+' '+x.direccion+' '+x.encargado+' '+x.monitorNombre).includes(q)));
  S.farmVis=l;
  const muns=[...new Set(todas.map(x=>x.municipio))].sort(),mons=[...new Map(todas.map(x=>[x.monitorId,x.monitorNombre])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
  const distintas=new Set(l.map(x=>normT(x.farmacia)+'|'+x.municipio)).size,sem=l.filter(x=>x.fecha.slice(0,10)>=iso(lunes(new Date()))).length;
- const quien='Tus visitas · '+esc(u.region);
+ const quien='Tus visitas · '+esc(u.rol==='subregional'?u.zona:u.region);
  $('#vista').innerHTML=`<div class="card panel-filtros"><div class="pf-cab"><div><h3>${ic('farmacia')} Visitas a farmacias</h3><p class="sm mute">${quien}</p></div>
   <div class="fila wrap"><button class="btn sec" onclick="excelFarmacias()">${ic('reportes')} Excel</button>${puedeFarmacia()?`<button class="btn" onclick="formaFarmacia()">${ic('mas')} Reportar visita</button>`:''}</div></div>
   <div class="filtros" style="margin-top:12px">
    <div class="seg">${[['','Todo'],['mes','Este mes'],['semana','Esta semana']].map(([k,t])=>`<button class="${(f.per||'')===k?'on':''}" onclick="S.f.per='${k}';vFarmacias()">${t}</button>`).join('')}</div>
    <select onchange="S.f.mun=this.value;vFarmacias()" aria-label="Municipio"><option value="">Todos los municipios</option>${muns.map(m=>`<option ${f.mun===m?'selected':''}>${esc(m)}</option>`).join('')}</select>
-   ${u.rol!=='monitor'?`<select onchange="S.f.mon=this.value;vFarmacias()" aria-label="Monitor"><option value="">Todos los monitores</option>${mons.map(([id,n])=>`<option value="${id}" ${f.mon===id?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}
+   ${!puedeFarmacia()?`<select onchange="S.f.mon=this.value;vFarmacias()" aria-label="Monitor"><option value="">Todos los monitores</option>${mons.map(([id,n])=>`<option value="${id}" ${f.mon===id?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}
    <input placeholder="Buscar farmacia, dirección o encargado…" value="${esc(f.q||'')}" onchange="S.f.q=this.value;vFarmacias()"></div></div>
  <div class="kpis kpis-farm"><div class="kpi"><b>${num(l.length)}</b><span>Visitas</span></div><div class="kpi"><b>${num(distintas)}</b><span>Farmacias distintas</span></div>
   <div class="kpi"><b>${num(new Set(l.map(x=>x.municipio)).size)}</b><span>Municipios</span></div><div class="kpi"><b>${num(sem)}</b><span>Esta semana</span></div></div>
@@ -49,7 +50,7 @@ function tarjetaFarmacia(x){
   <p class="sm">${esc(x.direccion)}</p>
   <p class="sm mute">${ic('agenda')} ${esc(x.horario)}</p>
   <p class="sm">${ic('perfil')} ${esc(x.encargado)} · <a href="tel:${esc(x.telefono)}">${esc(telTxt(x.telefono))}</a></p>
-  <div class="fila farm-pie"><span class="sm mute sp">${S.user.rol!=='monitor'?esc(x.monitorNombre)+' · ':''}${fechaTxt(x.fecha)} ${esc(x.fecha.slice(11,16))}</span>
+  <div class="fila farm-pie"><span class="sm mute sp">${!puedeFarmacia()?esc(x.monitorNombre)+' · ':''}${fechaTxt(x.fecha)} ${esc(x.fecha.slice(11,16))}</span>
   ${x.lat?`<a class="btn sec ch" target="_blank" rel="noopener" href="${mapsUrl(x.lat,x.lng)}">${ic('visitas')} Mapa</a>`:'<span class="sm" style="color:var(--warn)">Sin GPS</span>'}</div></div></div>`}
 const telTxt=t=>String(t||'').replace(/(\d{3})(\d{3})(\d{4})/,'$1 $2 $3');
 
@@ -73,7 +74,7 @@ function borrarFarmacia(id,b){if(!confirm('¿Borrar este reporte de visita?'))re
 
 /* ── Formulario del monitor ── */
 function formaFarmacia(){
- const muns=S.zonas.filter(z=>z.region===S.user.region);S.farmFotos={};S.farmGeo=null;
+ const muns=S.zonas.filter(z=>z.region===S.user.region&&(S.user.rol!=='subregional'||z.zona===S.user.zona));S.farmFotos={};S.farmGeo=null;
  const slot=(k,t,ayuda)=>`<div class="farm-slot" id="fs_${k}"><div class="fs-vista" id="fv_${k}"><span>${ic('evidencias')}</span><b>${t}</b><small>${ayuda}</small></div>
   <div class="fila wrap"><label class="btn ch" style="margin:0">Tomar foto<input type="file" accept="image/*" capture="environment" class="hide" onchange="fotoFarmacia(this,'${k}')"></label>
   <label class="btn sec ch" style="margin:0">Galería<input type="file" accept="image/*" class="hide" onchange="fotoFarmacia(this,'${k}')"></label></div></div>`;
@@ -121,7 +122,7 @@ function enviarFarmacia(b){ocupado(b,async()=>{
 /* ── Excel con todas las visitas filtradas ── */
 function excelFarmacias(){const l=(S.farmVis||listaFarmacias()).filter(x=>!x.porEnviar);if(!l.length)return toast('No hay visitas para descargar');
  const filas=l.map(x=>({'Fecha':x.fecha,'Región':x.region,'Municipio':x.municipio,'Farmacia':x.farmacia,'Dirección':x.direccion,'Latitud':x.lat,'Longitud':x.lng,'Mapa':x.lat?mapsUrl(x.lat,x.lng):'',
-  'Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Foto reunión':x.fotoReunion,'Foto fachada':x.fotoFachada,'Observaciones':x.observaciones,'Monitor':x.monitorNombre}));
+  'Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Foto reunión':x.fotoReunion,'Foto fachada':x.fotoFachada,'Observaciones':x.observaciones,'Reportó':x.monitorNombre}));
  const a=document.createElement('a');a.href=URL.createObjectURL(libroExcel({'Visitas a farmacias':filas}));a.download=`SAET_Farmacias_${hoy()}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
  toast('Excel descargado con '+l.length+' visitas')}
 
@@ -138,7 +139,7 @@ function panelFarmacias(){
  const f=S.f,u=S.user,tab=S.farmTab||'panel',adm=u.rol==='admin',l=filtrarFarm(),todas=listaFarmacias();
  S.farmVis=l;
  const regs=[...new Set(S.zonas.map(z=>z.region))].sort(),zonasAlc=S.zonas.filter(z=>(adm||z.region===u.region)&&(!f.reg||z.region===f.reg));
- const monsAlc=S.personal.filter(p=>p.rol==='monitor'&&p.estatus==='Activo'&&(adm||p.region===u.region)&&(!f.reg||p.region===f.reg));
+ const monsAlc=S.personal.filter(p=>REPORTAN_FARM.includes(p.rol)&&p.estatus==='Activo'&&(adm||p.region===u.region)&&(!f.reg||p.region===f.reg));
  const tabs=[['panel','Panel'],['mapa','Mapa'],['directorio','Directorio de farmacias'],['visitas','Visitas']];
  $('#vista').innerHTML=`<div class="card panel-filtros"><div class="pf-cab"><div><h3>${ic('farmacia')} Farmacias · ${adm?'Todo el estado':esc(u.region)}</h3><p class="sm mute">Visitas que reportan los monitores: ubicación, encargado de tienda, fotos y cobertura por municipio.</p></div>
   <button class="btn sec" onclick="excelPanelFarm()">${ic('reportes')} Descargar Excel</button></div>
@@ -146,7 +147,7 @@ function panelFarmacias(){
    <div class="seg">${[['','Todo'],['30','30 días'],['mes','Este mes'],['semana','Esta semana']].map(([k,t])=>`<button class="${(f.per||'')===k?'on':''}" onclick="S.f.per='${k}';vFarmacias()">${t}</button>`).join('')}</div>
    ${adm?`<select onchange="S.f.reg=this.value;S.f.mun='';S.f.mon='';vFarmacias()" aria-label="Región"><option value="">Todas las regiones</option>${regs.map(r=>`<option ${f.reg===r?'selected':''}>${esc(r)}</option>`).join('')}</select>`:''}
    <select onchange="S.f.mun=this.value;vFarmacias()" aria-label="Municipio"><option value="">Todos los municipios</option>${zonasAlc.map(z=>`<option ${f.mun===z.zona?'selected':''}>${esc(z.zona)}</option>`).join('')}</select>
-   <select onchange="S.f.mon=this.value;vFarmacias()" aria-label="Monitor"><option value="">Todos los monitores</option>${monsAlc.map(p=>`<option value="${p.id}" ${f.mon===p.id?'selected':''}>${esc(p.nombre)}</option>`).join('')}</select>
+   <select onchange="S.f.mon=this.value;vFarmacias()" aria-label="Monitor"><option value="">Monitores y subregionales</option>${monsAlc.map(p=>`<option value="${p.id}" ${f.mon===p.id?'selected':''}>${esc(p.nombre)}</option>`).join('')}</select>
    <input placeholder="Buscar farmacia, dirección o encargado…" value="${esc(f.q||'')}" onchange="S.f.q=this.value;vFarmacias()"></div></div>
  <div class="filtros"><div class="tabs">${tabs.map(([k,t])=>`<button class="${tab===k?'on':''}" onclick="S.farmTab='${k}';vFarmacias()">${t}</button>`).join('')}</div></div>
  <div id="farmCuerpo">${tab==='panel'?panelFarmResumen(l,zonasAlc,monsAlc,adm&&!f.reg):tab==='mapa'?`<div class="card"><div class="mapa" id="mapaFarm"></div><p class="sm mute" style="margin-top:8px">${num(l.filter(x=>x.lat).length)} de ${num(l.length)} visitas tienen ubicación. Toca un punto para ver la farmacia.</p></div>`
@@ -176,10 +177,10 @@ function panelFarmResumen(l,zonasAlc,monsAlc,porRegion){
   <div class="card"><h3 class="tit-sec">Visitas por ${porRegion?'región':'municipio'}</h3>${barrasConteo(conteo)}</div>
   <div class="card"><h3 class="tit-sec">Visitas por semana</h3><div class="farm-sem">${semanas.map((s,i)=>`<div title="${s.n} visitas · semana del ${fechaTxt(s.d)}"><span>${s.n||''}</span><i style="height:${Math.max(3,s.n/maxS*100)}%;${i===7?'background:var(--oro)':''}"></i><small>${new Date(s.d+'T12:00').toLocaleDateString('es-MX',{day:'numeric',month:'short'})}</small></div>`).join('')}</div>
    <p class="sm mute" style="margin-top:6px">Últimas 8 semanas · la dorada es la semana actual.</p></div></div>
- <div class="card" style="margin-top:16px"><div class="fila wrap"><h3 class="tit-sec sp">Monitores</h3>${sinRep.length?`<span class="badge" style="background:var(--badb);color:var(--bad)">${sinRep.length} sin reportar en más de ${DIAS_ALERTA_FARM} días</span>`:`<span class="badge" style="background:var(--okb);color:var(--ok)">Todos al día</span>`}</div>
-  ${filas.length?`<div class="tabla"><table class="tr farm-mon"><tr><th>Monitor</th>${porRegion?'<th>Región</th>':''}<th>Visitas</th><th>Farmacias</th><th>Última visita</th><th>Estado</th></tr>
+ <div class="card" style="margin-top:16px"><div class="fila wrap"><h3 class="tit-sec sp">Monitores y subregionales</h3>${sinRep.length?`<span class="badge" style="background:var(--badb);color:var(--bad)">${sinRep.length} sin reportar en más de ${DIAS_ALERTA_FARM} días</span>`:`<span class="badge" style="background:var(--okb);color:var(--ok)">Todos al día</span>`}</div>
+  ${filas.length?`<div class="tabla"><table class="tr farm-mon"><tr><th>Nombre</th>${porRegion?'<th>Región</th>':''}<th>Visitas</th><th>Farmacias</th><th>Última visita</th><th>Estado</th></tr>
   ${filas.map(({p,m,ult})=>{const d=diasDesde(ult),est=!ult?['bad','Nunca ha reportado']:d>DIAS_ALERTA_FARM?['bad',`Hace ${d} días`]:['ok',d===0?'Hoy':d===1?'Ayer':`Hace ${d} días`];
-   return`<tr><td><a href="#" onclick="S.f.mon='${p.id}';S.farmTab='visitas';vFarmacias();return false"><b>${esc(p.nombre)}</b></a>${p.telefono?`<br><a class="sm" href="tel:${esc(p.telefono)}">${esc(telTxt(p.telefono))}</a>`:''}</td>${porRegion?`<td class="sm">${esc(p.region)}</td>`:''}<td>${num(m.n)}</td><td>${num(m.farm.size)}</td><td class="sm nowrap">${ult?fechaTxt(ult):'—'}</td>
+   return`<tr><td><a href="#" onclick="S.f.mon='${p.id}';S.farmTab='visitas';vFarmacias();return false"><b>${esc(p.nombre)}</b></a><br><small class="mute">${p.rol==='subregional'?'Subregional · '+esc(String(p.zona||'').replace('Centro · ','')):'Monitor'}</small>${p.telefono?`<br><a class="sm" href="tel:${esc(p.telefono)}">${esc(telTxt(p.telefono))}</a>`:''}</td>${porRegion?`<td class="sm">${esc(p.region)}</td>`:''}<td>${num(m.n)}</td><td>${num(m.farm.size)}</td><td class="sm nowrap">${ult?fechaTxt(ult):'—'}</td>
     <td><span class="estado-farm e-${est[0]}">${est[1]}</span></td></tr>`}).join('')}</table></div>`:'<div class="vacio sm">No hay monitores activos en este alcance.</div>'}</div>
  <div class="card" style="margin-top:16px"><h3 class="tit-sec">Municipios sin visitas ${S.f.per?'en el periodo':''} <span class="mute sm">(${sinVisita.length})</span></h3>
   ${sinVisita.length?`<div class="fila wrap" style="gap:6px">${sinVisita.map(z=>`<span class="chip-mun sin">${esc(z.zona)}${porRegion?` <small>· ${esc(z.region.replace('Región ',''))}</small>`:''}</span>`).join('')}</div>`:'<p class="sm" style="color:var(--ok)">✓ Todos los municipios tienen al menos una visita.</p>'}</div>`}
@@ -204,10 +205,10 @@ async function mapaFarmacias(l){await cargarLeaflet();const el=$('#mapaFarm');if
 /* Excel del panel: visitas, directorio y monitores */
 function excelPanelFarm(){const l=filtrarFarm();if(!l.length)return toast('No hay visitas para descargar');
  const u=S.user,adm=u.rol==='admin',f=S.f,ult={};l.forEach(x=>{if(!ult[x.monitorId]||x.fecha>ult[x.monitorId].fecha)ult[x.monitorId]=x});
- const mons=S.personal.filter(p=>p.rol==='monitor'&&p.estatus==='Activo'&&(adm||p.region===u.region)&&(!f.reg||p.region===f.reg));
+ const mons=S.personal.filter(p=>REPORTAN_FARM.includes(p.rol)&&p.estatus==='Activo'&&(adm||p.region===u.region)&&(!f.reg||p.region===f.reg));
  const hojas={
-  'Visitas':l.map(x=>({'Fecha':x.fecha,'Región':x.region,'Municipio':x.municipio,'Farmacia':x.farmacia,'Dirección':x.direccion,'Latitud':x.lat,'Longitud':x.lng,'Mapa':x.lat?mapsUrl(x.lat,x.lng):'','Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Foto reunión':x.fotoReunion,'Foto fachada':x.fotoFachada,'Observaciones':x.observaciones,'Monitor':x.monitorNombre})),
+  'Visitas':l.map(x=>({'Fecha':x.fecha,'Región':x.region,'Municipio':x.municipio,'Farmacia':x.farmacia,'Dirección':x.direccion,'Latitud':x.lat,'Longitud':x.lng,'Mapa':x.lat?mapsUrl(x.lat,x.lng):'','Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Foto reunión':x.fotoReunion,'Foto fachada':x.fotoFachada,'Observaciones':x.observaciones,'Reportó':x.monitorNombre})),
   'Directorio':directorioFarm(l).map(g=>{const x=g.u;return{'Farmacia':x.farmacia,'Región':x.region,'Municipio':x.municipio,'Dirección':x.direccion,'Mapa':x.lat?mapsUrl(x.lat,x.lng):'','Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Visitas':g.visitas.length,'Última visita':x.fecha,'Monitores':[...g.monitores].join(', ')}}),
-  'Monitores':mons.map(p=>{const v=l.filter(x=>x.monitorId===p.id);return{'Monitor':p.nombre,'Región':p.region,'Teléfono':p.telefono||'','Visitas':v.length,'Farmacias distintas':new Set(v.map(claveFarm)).size,'Última visita':ult[p.id]?ult[p.id].fecha:'Sin visitas'}})};
+  'Monitores y subregionales':mons.map(p=>{const v=l.filter(x=>x.monitorId===p.id);return{'Nombre':p.nombre,'Cargo':p.rol==='subregional'?'Subregional':'Monitor','Región':p.region,'Subregión':p.rol==='subregional'?p.zona:'','Teléfono':p.telefono||'','Visitas':v.length,'Farmacias distintas':new Set(v.map(claveFarm)).size,'Última visita':ult[p.id]?ult[p.id].fecha:'Sin visitas'}})};
  const a=document.createElement('a');a.href=URL.createObjectURL(libroExcel(hojas));a.download=`SAET_Farmacias_${adm?(f.reg||'Estado'):u.region}_${hoy()}.xlsx`.replace(/\s+/g,'_');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
  toast('Excel descargado: visitas, directorio y monitores')}
