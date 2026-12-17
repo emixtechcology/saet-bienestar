@@ -182,6 +182,7 @@ function menu(){
  } else { m.push(['tareas','Mis actividades']); if(MANDOS_CAMPO.includes(r)) m.push(['campo','Visitas de supervisión']); }
  if(r==='admin') m.push(['monitores','Mandos de campo']);
  if(jefe()) m.push(['carga','Carga masiva'],['supervision','Supervisión'],['reportes','Reportes']);
+ else if(MANDOS_CAMPO.includes(r)) m.push(['carga','Carga masiva']);
  m.push(['perfil','Mi perfil']);
  return m;
 }

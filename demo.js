@@ -71,11 +71,14 @@ function demoApi(accion,d){
   if(accion==='resetPin') return{pin:'739105',usuario:DB.personal.find(p=>p.id===d.id).curp};
   if(accion==='actualizarPerfil'){const p=DB.personal.find(x=>x.id===u.id);['correo','telefono','facebook','instagram','selfie'].forEach(k=>{if(d[k]!=null)p[k]=d[k]});return{usuario:p}}
   if(accion==='reporte') return demoReporte(u,d);
+  const asigD=p=>{if(p.id===u.id)return true;const rg={admin:0,regional:1,subregional:2,enlacereg:2,monitor:2,encargado:3,servidor:4};if(!(rg[p.rol]>rg[u.rol]))return false;
+   return u.rol==='admin'||(['regional','monitor','enlacereg'].includes(u.rol)&&p.region===u.region)||(['encargado','subregional'].includes(u.rol)&&p.zona===u.zona)};
+  if(accion==='personalCarga') return DB.personal.filter(p=>p.id!==u.id&&asigD(p)).map(({id,nombre,curp,rol,puesto,region,zona,estatus})=>({id,nombre,curp,rol,puesto,region,zona,estatus}));
   if(accion==='revisarAsignados') return(d.claves||[]).map(k=>{const n=normT(k),p=DB.personal.find(x=>x.curp.toUpperCase()===k.toUpperCase().split(/—|–| - /).pop().trim()||normT(x.nombre)===normT(k.split(/—|–| - /)[0]));
-   if(!p)return{clave:k,estado:'noexiste'};const ve=u.rol==='admin'||(u.rol==='regional'&&p.region===u.region)||(u.rol==='encargado'&&p.zona===u.zona);return ve?{clave:k,estado:p.estatus==='Activo'?'ok':p.estatus==='Baja'?'baja':'pendiente'}:{clave:k,estado:'fuera',zona:p.zona||p.region}});
+   if(!p)return{clave:k,estado:'noexiste'};const ve=asigD(p),rg={admin:0,regional:1,subregional:2,enlacereg:2,monitor:2,encargado:3,servidor:4};if(!ve&&u.rol!=='admin'&&((['regional','monitor','enlacereg'].includes(u.rol)&&p.region===u.region)||(['encargado','subregional'].includes(u.rol)&&p.zona===u.zona)))return{clave:k,estado:'rango'};return ve?{clave:k,estado:p.estatus==='Activo'?'ok':p.estatus==='Baja'?'baja':'pendiente'}:{clave:k,estado:'fuera',zona:p.zona||p.region}});
   if(accion==='cargaMasiva'){DB.cargas=DB.cargas||[];const nuevas=[],omit=[],ex=new Set(DB.acts.map(a=>a.asignadoA+'|'+a.fecha+'|'+a.titulo.toLowerCase()+'|'+(a.horarios||a.hora))),gr={};
    d.actividades.forEach((x,i)=>{const p=DB.personal.find(q=>q.id===x.asignadoA),hs=(x.horarios||[]).map(b=>b.inicio+'-'+b.fin).join('|'),k=x.asignadoA+'|'+x.fecha+'|'+x.titulo.toLowerCase()+'|'+hs;
-    if(!p||ex.has(k)){omit.push({i,motivo:'Ya existe'});return}ex.add(k);
+    if(!p||!asigD(p)){omit.push({i,motivo:'Persona fuera de tu alcance'});return}if(ex.has(k)){omit.push({i,motivo:'Ya existe'});return}ex.add(k);
     nuevas.push({id:id('A'),grupo:gr[x.grupo]=gr[x.grupo]||id('G'),titulo:x.titulo,tipo:x.tipo,descripcion:x.descripcion,fecha:x.fecha,hora:(x.horarios[0]||{}).inicio||'',horaFin:(x.horarios[x.horarios.length-1]||{}).fin||'',horarios:hs,lugar:x.lugar,region:p.region,zona:p.zona,asignadoA:p.id,asignadoNombre:p.nombre,creadoPor:u.id,creadoNombre:u.nombre,estatus:'Pendiente',creado:hoy(),lote:d.lote})});
    DB.acts.push(...nuevas);const c=DB.cargas.find(c=>c.id===d.lote);if(c)c.actividades=String(+c.actividades+nuevas.length);else DB.cargas.unshift({id:d.lote,fecha:hoy()+' '+new Date().toTimeString().slice(0,5),usuarioId:u.id,usuarioNombre:u.nombre,region:u.region,zona:u.zona,archivo:d.archivo,actividades:String(nuevas.length),estatus:'Activa'});
    return{nuevas,omitidas:omit}}

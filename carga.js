@@ -1,5 +1,6 @@
 /* SAET Bienestar · Carga masiva de agenda desde Excel
-   Lo usa: Administrador (todo el estado), Regional (su región) y Encargado (su municipio o subregión)
+   Lo usa: Administrador (todo el estado), Director regional (su región), Subregional (su subregión),
+   Enlace regional y Monitor (su región) y Enlace municipal (su municipio). Solo se asigna a uno mismo o a cargos menores.
    1) Plantilla personalizada con listas desplegables  2) Subir Excel, CSV o pegar filas
    3) Revisión con semáforo antes de guardar (errores, sugerencias, duplicados, choques, cobertura)
    4) Importar por lotes, Excel de errores e historial con "Deshacer carga". */
@@ -10,21 +11,26 @@ const REPETIR_OPC=['Solo ese día','Lunes a viernes','Toda la semana'];
 const normT=t=>String(t??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 
 /* ── Alcance del usuario: zonas y personas que puede asignar ── */
-function zonasCarga(){const u=S.user;return S.zonas.filter(z=>u.rol==='admin'||(u.rol==='regional'&&z.region===u.region)||(u.rol==='encargado'&&z.zona===u.zona))}
-function personasCarga(){const u=S.user,roles=u.rol==='admin'?['servidor','encargado','monitor','enlacereg','subregional','regional']:u.rol==='regional'?['servidor','encargado','monitor','enlacereg','subregional']:['servidor'];
- return S.personal.filter(p=>p.id!==u.id&&roles.includes(p.rol)).sort((a,b)=>(a.zona+a.nombre).localeCompare(b.zona+b.nombre))}
+/* Los jefes ya traen su personal en S.personal; los mandos de campo lo piden aparte (personalCarga) */
+const persC=()=>esCampo()?((S.cargaPers||{}).l||[]):S.personal;
+const alcTxt=()=>{const u=S.user;return u.rol==='admin'?'todo el estado':['encargado','subregional'].includes(u.rol)?u.zona:u.region};
+function zonasCarga(){const u=S.user;return S.zonas.filter(z=>u.rol==='admin'||(['regional','monitor','enlacereg'].includes(u.rol)&&z.region===u.region)||(['encargado','subregional'].includes(u.rol)&&z.zona===u.zona))}
+function personasCarga(){const u=S.user,roles=Object.keys(RANGO).filter(k=>RANGO[k]>RANGO[u.rol]);   // solo cargos de rango menor
+ return persC().filter(p=>p.id!==u.id&&roles.includes(p.rol)).sort((a,b)=>(a.zona+a.nombre).localeCompare(b.zona+b.nombre))}
 const etiquetaPersona=p=>`${p.nombre} — ${p.curp}`;
 
 /* ═══════════ Pantalla principal ═══════════ */
 function vCarga(){
  const C=S.carga=S.carga||{paso:'inicio'};
+ const cp=S.cargaPers;if(esCampo()&&(!cp||cp.uid!==S.user.id||Date.now()-cp.t>6e5)&&C.paso==='inicio'){$('#vista').innerHTML='<div class="vacio"><span class="carga oscura"></span> Cargando tu personal…</div>';
+  api('personalCarga').then(l=>{S.cargaPers={uid:S.user.id,t:Date.now(),l};if(S.vista==='carga')vCarga()}).catch(e=>{if(S.vista==='carga')$('#vista').innerHTML=`<div class="vacio">${esc(e.message)}<br><button class="btn sec" onclick="vCarga()">Reintentar</button></div>`});return}
  if(C.paso==='revision') return pintarRevision();
  if(C.paso==='listo') return pintarListo();
  const u=S.user,zs=zonasCarga();
  $('#vista').innerHTML=`<div class="card panel-filtros">
   <div class="pf-cab"><div><h3>Carga masiva de agenda</h3><p class="sm mute">Carga la agenda de la semana desde Excel. Antes de guardar, el sistema revisa cada fila y te dice exactamente qué corregir.</p></div></div>
   <div class="pasos-carga">
-   <div class="paso-c"><i>1</i><div><b>Descarga tu plantilla</b><span>Viene con ${u.rol==='admin'?'todo el personal del estado':u.rol==='regional'?'el personal de '+esc(u.region):'el personal de '+esc(u.zona)} en listas desplegables (${zs.length} ${zs.length===1?'zona':'zonas'}, ${personasCarga().filter(p=>p.estatus==='Activo').length} personas activas).</span>
+   <div class="paso-c"><i>1</i><div><b>Descarga tu plantilla</b><span>Viene con ${u.rol==='admin'?'todo el personal del estado':'el personal de '+esc(alcTxt())} en listas desplegables (${zs.length} ${zs.length===1?'zona':'zonas'}, ${personasCarga().filter(p=>p.estatus==='Activo').length} personas activas).</span>
     <button class="btn" onclick="descargarPlantilla(this)">${ic('reportes')} Descargar plantilla de Excel</button></div></div>
    <div class="paso-c"><i>2</i><div><b>Llénala</b><span>Una fila por actividad: fecha, horario, actividad, a quién se asigna y si se repite. En "Asignar a" puedes elegir una persona o <b>TODOS · municipio</b>. Para dos horarios el mismo día, repite la fila con el otro horario.</span></div></div>
    <div class="paso-c"><i>3</i><div><b>Súbela y revisa</b><span>Excel (.xlsx), Google Sheets descargado como Excel o CSV.</span>
@@ -85,7 +91,7 @@ function descargarPlantilla(b){ocupado(b,async()=>{
   ${val('I2:I1000',`Listas!$D$2:$D$${nL.r}`,'Elige: Solo ese día, Lunes a viernes o Toda la semana.','stop')}
  </dataValidations></worksheet>`.replace('<dataValidations count="6">','<dataValidations count="5">');
  // Hoja Instrucciones
- const ins=[['Plantilla de agenda · '+NOMBRE,5],['Alcance: '+(u.rol==='admin'?'Todo el estado':u.rol==='regional'?u.region:u.zona)+' · Generada por '+u.nombre+' el '+fechaLarga(hoy()),7],['',0],
+ const ins=[['Plantilla de agenda · '+NOMBRE,5],['Alcance: '+(u.rol==='admin'?'Todo el estado':alcTxt())+' · Generada por '+u.nombre+' el '+fechaLarga(hoy()),7],['',0],
   ['Cómo llenarla',7],['1. Llena la hoja "Agenda": una fila por actividad. Borra las dos filas de EJEMPLO.',6],['2. Fecha: día/mes/año (25/11/2026). Hora inicio y Hora fin: elige de la lista o escribe 07:00.',6],
   ['3. Actividad: qué se va a hacer. Tipo: elige de la lista; si no está, escríbelo.',6],['4. Asignar a: elige una persona ("Nombre — CURP"), "TODOS · municipio" para todo su personal, o "Yo mismo".',6],
   ['5. Repetir: "Lunes a viernes" o "Toda la semana" crea la actividad desde esa fecha hasta el viernes o domingo de esa misma semana.',6],
@@ -106,7 +112,7 @@ function descargarPlantilla(b){ocupado(b,async()=>{
   ['xl/workbook.xml',X+`<workbook xmlns="${M}spreadsheetml/2006/main" xmlns:r="${R}"><sheets>${nombres.map((n,i)=>`<sheet name="${n}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Agenda!$A$1:$I$1</definedName></definedNames></workbook>`],
   ['xl/_rels/workbook.xml.rels',X+`<Relationships xmlns="${M}package/2006/relationships">${nombres.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId9" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
   ['xl/styles.xml',estilos],['xl/worksheets/sheet1.xml',hojaAgenda],['xl/worksheets/sheet2.xml',hojaIns],['xl/worksheets/sheet3.xml',hojaL]]);
- const alc=(u.rol==='admin'?'Estado':u.rol==='regional'?u.region:u.zona).replace(/[^\wÁÉÍÓÚÑáéíóúñ]+/g,'_');
+ const alc=(u.rol==='admin'?'Estado':alcTxt()).replace(/[^\wÁÉÍÓÚÑáéíóúñ]+/g,'_');
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`SAET_Plantilla_Agenda_${alc}_${hoy()}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
  toast('Plantilla descargada con '+pers.length+' personas en las listas');
 })}
@@ -198,7 +204,7 @@ function zonaDeTexto(t){const n=normT(t).replace(/^(el )?equipo (de )?/,'').repl
  const todas=S.zonas;return todas.find(z=>normT(z.zona)===n)||todas.find(z=>normT(z.zona.split('·').pop())===n)||todas.find(z=>normT(z.zona).endsWith(' '+n))||todas.find(z=>n.length>3&&normT(z.zona).includes(n))||null}
 
 async function validarCarga(){
- const C=S.carga,u=S.user,pers=S.personal,zsMias=zonasCarga(),zonasOk=new Set(zsMias.map(z=>z.zona));
+ const C=S.carga,u=S.user,pers=persC(),zsMias=zonasCarga(),zonasOk=new Set(zsMias.map(z=>z.zona));
  const porCurp={},porNombre={};pers.forEach(p=>{porCurp[p.curp.toUpperCase()]=p;porNombre[normT(p.nombre)]=p});
  const resolver=txt=>{const s=String(txt??'').trim();if(!s)return{err:'Falta a quién se asigna ("Asignar a")'};
   const n=normT(s);
@@ -234,7 +240,7 @@ async function validarCarga(){
  const pend=[...new Set(C.regs.filter(r=>r.pend).map(r=>r.pend))];
  let estado={};if(pend.length){try{(await api('revisarAsignados',{claves:pend})).forEach(x=>estado[x.clave]=x)}catch(e){}}
  C.regs.filter(r=>r.pend).forEach(r=>{const x=estado[r.pend]||{estado:'noexiste'};
-  r.err.push(x.estado==='fuera'?`"${r.pend}" pertenece a ${x.zona}: no está a tu cargo`:x.estado==='baja'?`"${r.pend}" está dado de baja`:x.estado==='pendiente'?`El registro de "${r.pend}" aún no está aprobado`:`"${r.pend}" no existe en el sistema`);delete r.pend});
+  r.err.push(x.estado==='rango'?`"${r.pend}" es de tu mismo cargo o de uno superior: no puedes asignarle actividades`:x.estado==='fuera'?`"${r.pend}" pertenece a ${x.zona}: no está a tu cargo`:x.estado==='baja'?`"${r.pend}" está dado de baja`:x.estado==='pendiente'?`El registro de "${r.pend}" aún no está aprobado`:`"${r.pend}" no existe en el sistema`);delete r.pend});
  // c) juntar filas iguales con distinto horario en una sola actividad
  const grupos={};C.regs.filter(r=>!r.err.length).forEach(r=>{const k=[r.f,normT(r.tit),normT(r.asignar),normT(r.tp),r.rep].join('|');(grupos[k]=grupos[k]||[]).push(r)});
  Object.values(grupos).forEach(g=>{g.sort((a,b)=>(a.hi||'').localeCompare(b.hi||''));
@@ -270,7 +276,7 @@ async function validarCarga(){
 
 function pintarRevision(){
  const C=S.carga;if(!C||!C.regs)return;const R=C.regs,n=k=>R.filter(r=>r.est===k).length,porZona={};
- C.nuevas.forEach(a=>{const q=S.personal.find(p=>p.id===a.asignadoA)||(a.asignadoA===S.user.id?S.user:{}),z=q.zona||q.region||'Sin zona';porZona[z]=(porZona[z]||0)+1});
+ C.nuevas.forEach(a=>{const q=persC().find(p=>p.id===a.asignadoA)||(a.asignadoA===S.user.id?S.user:{}),z=q.zona||q.region||'Sin zona';porZona[z]=(porZona[z]||0)+1});
  const l=R.filter(r=>!C.filtro||r.est===C.filtro),icono={ok:'✓',aviso:'!',error:'✕',omitida:'–'};
  const sinZ={};C.sinActividad.forEach(p=>(sinZ[p.zona]=sinZ[p.zona]||[]).push(p.nombre));
  $('#vista').innerHTML=`<div class="card panel-filtros"><div class="pf-cab"><div><h3>Revisión de la carga</h3><p class="sm mute">${esc(C.archivo)} · ${R.length} filas. Nada se ha guardado todavía.</p></div>
@@ -305,9 +311,9 @@ function calendarioCarga(){
  return`<div class="filtros"><button class="btn sec ch" ${i>0?'':'disabled'} onclick="S.carga.sem='${semanas[i-1]||''}';pintarRevision()">${ic('izq')}</button><b>Semana del ${fechaTxt(C.sem)}</b><button class="btn sec ch" ${i<semanas.length-1?'':'disabled'} onclick="S.carga.sem='${semanas[i+1]||''}';pintarRevision()">${ic('der')}</button><span class="mute sm">${semanas.length>1?`Semana ${i+1} de ${semanas.length}`:''}</span></div>
  <div class="semana">${dias.map(f=>{const l=Object.values(agr).filter(a=>a.fecha===f).sort((a,b)=>((a.horarios[0]||{}).inicio||'').localeCompare((b.horarios[0]||{}).inicio||''));
   return`<div class="col"><header><span>${new Date(f+'T12:00').toLocaleDateString('es-MX',{weekday:'long'})}</span><b>${new Date(f+'T12:00').getDate()}</b></header>
-  ${l.map(a=>`<div class="chip e-Pendiente"><b>${esc(a.horarios.map(b=>b.inicio+(b.fin?'–'+b.fin:'')).join(' y ')||'Sin hora')}</b><b>${esc(a.titulo)}</b><span>${a.n>1?a.n+' personas':esc((S.personal.find(p=>p.id===a.asignadoA)||{}).nombre||'')}</span></div>`).join('')||'<div class="mute sm" style="padding:4px">—</div>'}</div>`}).join('')}</div>`;
+  ${l.map(a=>`<div class="chip e-Pendiente"><b>${esc(a.horarios.map(b=>b.inicio+(b.fin?'–'+b.fin:'')).join(' y ')||'Sin hora')}</b><b>${esc(a.titulo)}</b><span>${a.n>1?a.n+' personas':esc((persC().find(p=>p.id===a.asignadoA)||{}).nombre||'')}</span></div>`).join('')||'<div class="mute sm" style="padding:4px">—</div>'}</div>`}).join('')}</div>`;
 }
-function aplicarSugerencia(n,id){const r=S.carga.regs.find(x=>x.n===n),p=S.personal.find(x=>x.id===id);if(!r||!p)return;r.asignar=etiquetaPersona(p);
+function aplicarSugerencia(n,id){const r=S.carga.regs.find(x=>x.n===n),p=persC().find(x=>x.id===id);if(!r||!p)return;r.asignar=etiquetaPersona(p);
  validarCarga().then(()=>{pintarRevision();toast('Corregido: '+p.nombre)})}
 function editarFila(n){const r=S.carga.regs.find(x=>x.n===n);if(!r)return;
  const opciones=['Yo mismo',...zonasCarga().map(z=>'TODOS · '+z.zona),...personasCarga().filter(p=>p.estatus==='Activo').map(etiquetaPersona)];
