@@ -74,6 +74,10 @@ function demoApi(accion,d){
   const asigD=p=>{if(p.id===u.id)return true;const rg={admin:0,regional:1,subregional:2,enlacereg:2,monitor:2,encargado:3,servidor:4};if(!(rg[p.rol]>rg[u.rol]))return false;
    return u.rol==='admin'||(['regional','monitor','enlacereg'].includes(u.rol)&&p.region===u.region)||(['encargado','subregional'].includes(u.rol)&&p.zona===u.zona)};
   if(accion==='personalCarga') return DB.personal.filter(p=>p.id!==u.id&&asigD(p)).map(({id,nombre,curp,rol,puesto,region,zona,estatus})=>({id,nombre,curp,rol,puesto,region,zona,estatus}));
+  if(accion==='reportarFarmacia'){if(u.rol!=='monitor')throw new Error('Solo los monitores reportan visitas a farmacias');if(!DB.farm)sembrarFarmacias();if(DB.farm.some(f=>f.id===d.id))return{repetida:true};
+   const f={...d,monitorId:u.id,monitorNombre:u.nombre,region:u.region,registrado:hoy()+' '+new Date().toTimeString().slice(0,5)};DB.farm.unshift(f);return{farmacia:f}}
+  if(accion==='farmacias'){if(!DB.farm)sembrarFarmacias();return DB.farm.filter(f=>u.rol==='admin'||(u.rol==='regional'&&f.region===u.region)||f.monitorId===u.id).map(f=>({...f})).sort((a,b)=>a.fecha<b.fecha?1:-1)}
+  if(accion==='eliminarFarmacia'){DB.farm=(DB.farm||[]).filter(f=>f.id!==d.id);return{ok:true}}
   if(accion==='revisarAsignados') return(d.claves||[]).map(k=>{const n=normT(k),p=DB.personal.find(x=>x.curp.toUpperCase()===k.toUpperCase().split(/—|–| - /).pop().trim()||normT(x.nombre)===normT(k.split(/—|–| - /)[0]));
    if(!p)return{clave:k,estado:'noexiste'};const ve=asigD(p),rg={admin:0,regional:1,subregional:2,enlacereg:2,monitor:2,encargado:3,servidor:4};if(!ve&&u.rol!=='admin'&&((['regional','monitor','enlacereg'].includes(u.rol)&&p.region===u.region)||(['encargado','subregional'].includes(u.rol)&&p.zona===u.zona)))return{clave:k,estado:'rango'};return ve?{clave:k,estado:p.estatus==='Activo'?'ok':p.estatus==='Baja'?'baja':'pendiente'}:{clave:k,estado:'fuera',zona:p.zona||p.region}});
   if(accion==='cargaMasiva'){DB.cargas=DB.cargas||[];const nuevas=[],omit=[],ex=new Set(DB.acts.map(a=>a.asignadoA+'|'+a.fecha+'|'+a.titulo.toLowerCase()+'|'+(a.horarios||a.hora))),gr={};
@@ -168,3 +172,18 @@ function demoSupervision(u,d){
  DB.acts.forEach(a=>{if(a.tipo==='Visita de supervisión'&&en(a.fecha)&&P[a.asignadoA])P[a.asignadoA].supervisionesPlaneadas++});
  return{alcance:A,desde:d.desde,hasta:d.hasta,generado:hoy(),puntos,personas:Object.values(P).map(f=>(f.avance=f.exigibles?Math.round(f.conEvidencia/f.exigibles*100):null,f.snSupervisados=f.snSup.size,delete f.snSup,f.localidades=Object.keys(f.localidades).sort((a,b)=>f.localidades[b]-f.localidades[a]),f))};
 }
+
+/* Visitas a farmacias de ejemplo (fotos dibujadas) */
+function svgDemo(tipo,txt,c){const t=String(txt).replace(/[<&>"]/g,'');const s=tipo==='fachada'
+ ?`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225"><rect width="400" height="225" fill="#cfe3ef"/><rect y="170" width="400" height="55" fill="#b9b2a8"/><rect x="60" y="60" width="280" height="120" fill="#f3ede4"/><rect x="60" y="48" width="280" height="34" fill="${c}"/><text x="200" y="71" font-family="Arial" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">${t}</text><rect x="90" y="100" width="70" height="80" fill="#8fb3c7"/><rect x="185" y="100" width="40" height="80" fill="#6b4a32"/><rect x="250" y="100" width="70" height="50" fill="#8fb3c7"/><path d="M290 110v20M280 120h20" stroke="#2f7d5d" stroke-width="6"/></svg>`
+ :`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#efe6dc"/><rect x="0" y="210" width="400" height="90" fill="#d8c9b8"/><rect x="40" y="40" width="320" height="110" rx="6" fill="#fff" stroke="#ddd"/><g fill="${c}"><circle cx="120" cy="130" r="26"/><rect x="88" y="160" width="64" height="90" rx="20"/></g><g fill="#B48A4E"><circle cx="210" cy="125" r="24"/><rect x="180" y="152" width="60" height="98" rx="20"/></g><g fill="#5B6E7A"><circle cx="295" cy="132" r="25"/><rect x="264" y="160" width="62" height="90" rx="20"/></g></svg>`;
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)}
+function sembrarFarmacias(){DB.farm=[];const nombres=['Farmacia del Bienestar','Farmacias Similares','Farmacia Guadalajara','Farmacia San Pablo','Farmacia Yza','Farmacia La Popular','Farmacia Santa Cruz'],
+ calles=['Av. Gregorio Méndez','Calle Juárez','Calle Hidalgo','Av. Universidad','Calle Morelos','Periférico','Calle 5 de Mayo'],enc=['María López','Carlos Pérez','Ana Hernández','Jorge Díaz','Rosa Martínez','Luis García','Patricia Cruz'],
+ hor=['Lunes a sábado de 8:00 a 21:00','Todos los días de 7:00 a 23:00','Lunes a viernes de 9:00 a 20:00','Abierta 24 horas'],cols=['#6B1532','#2F7D5D','#1d4f8c','#B3312B','#7A4B8C'];let n=0;
+ DB.personal.filter(p=>p.rol==='monitor'&&p.estatus==='Activo').forEach((m,mi)=>{const zs=DB.zonas.filter(z=>z.region===m.region);if(!zs.length||mi%4===3)return;
+  for(let i=0;i<3+(mi%3);i++){const z=zs[(i+mi)%zs.length],c=COORD_DEMO[z.zona]||[17.99,-92.93],k=(n++),nom=nombres[k%nombres.length]+(k%3?'':' Centro'),d=iso(mas(new Date(),-((k*2)%20)));
+   DB.farm.push({id:'FDEMO'+k,fecha:d+' '+String(9+k%8).padStart(2,'0')+':'+String((k*13)%60).padStart(2,'0'),monitorId:m.id,monitorNombre:m.nombre,region:m.region,municipio:z.zona,farmacia:nom,
+    direccion:calles[k%calles.length]+' '+(100+k*7)+', Col. Centro',lat:(c[0]+((k%7)-3)*.004).toFixed(6),lng:(c[1]+((k%5)-2)*.004).toFixed(6),precision:String(8+k%20),horario:hor[k%hor.length],
+    encargado:enc[k%enc.length],telefono:'993'+String(1000000+k*7919).slice(0,7),observaciones:k%2?'Se acordó colocar el cartel informativo en mostrador.':'',
+    fotoReunion:svgDemo('reunion','',cols[k%cols.length]),fotoFachada:svgDemo('fachada',nom.toUpperCase(),cols[k%cols.length]),registrado:d})}})}
