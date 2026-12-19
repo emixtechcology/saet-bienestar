@@ -1,26 +1,39 @@
 /* SAET Bienestar · Visitas a farmacias
    Lo usa: Monitor y Subregional (reportan sus visitas) · Director regional (las de su región) · Administrador (todas)
-   Reporte: farmacia, municipio, dirección, ubicación GPS, horario, encargado de tienda, su teléfono,
-   foto de la reunión y foto de la fachada. Sin señal, el reporte se guarda en el teléfono y se envía solo. */
+   Reporte: farmacia, municipio, dirección, ubicación (link de Google Maps), horario, encargado de tienda, su teléfono,
+   foto de la reunión y foto de la fachada.
+   Funciona SIN INTERNET: la pantalla abre con lo último guardado, el reporte queda en el teléfono
+   (con sus fotos) y se envía solo cuando vuelve la señal. */
 
 const REPORTAN_FARM=['monitor','subregional'];
 const puedeFarmacia=()=>REPORTAN_FARM.includes(S.user.rol);
 const mapsUrl=(lat,lng)=>`https://www.google.com/maps?q=${encodeURIComponent(lat+','+lng)}`;
+/* Link de Google Maps o coordenadas → {mapa,lat,lng} (los links cortos los resuelve el servidor) */
+const RE_MAPS=/^https?:\/\/((www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\S*$/i;
+function coordsTxt(t){try{t=decodeURIComponent(String(t||'').replace(/\+/g,' '))}catch(e){t=String(t||'')}
+ for(const re of[/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/,/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,/[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,/^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/,/search\/(-?\d{1,2}\.\d+),\s*\+?(-?\d{1,3}\.\d+)/]){
+  const m=t.match(re);if(m&&Math.abs(+m[1])<=90&&Math.abs(+m[2])<=180)return{lat:(+m[1]).toFixed(6),lng:(+m[2]).toFixed(6)}}return null}
+function ubicMapa(v){const t=String(v||'').trim();if(!t)return null;const c=coordsTxt(t);
+ if(c&&!/^https?:/i.test(t))return{mapa:mapsUrl(c.lat,c.lng),...c};
+ const url=(t.match(/https?:\/\/\S+/)||[''])[0];if(!RE_MAPS.test(url))return null;const c2=coordsTxt(url);return{mapa:url,lat:c2?c2.lat:'',lng:c2?c2.lng:''}}
+const ligaMapa=x=>x.mapa||(x.lat?mapsUrl(x.lat,x.lng):'');
 const ahoraTxt=()=>hoy()+' '+new Date().toTimeString().slice(0,5);
 
 /* Lo que ya está en el servidor + lo que sigue en el teléfono esperando señal */
 function listaFarmacias(){
- const pend=miCola().filter(x=>x.accion==='reportarFarmacia').map(x=>({...x.datos,monitorId:S.user.id,monitorNombre:S.user.nombre,region:S.user.region,fotoReunion:x.datos.fotoReunion,fotoFachada:x.datos.fotoFachada,porEnviar:true}));
+ const pend=miCola().filter(x=>x.accion==='reportarFarmacia').map(x=>({...x.datos,...(ubicMapa(x.datos.mapa)||{}),monitorId:S.user.id,monitorNombre:S.user.nombre,region:S.user.region,fotoReunion:x.datos.fotoReunion,fotoFachada:x.datos.fotoFachada,porEnviar:true}));
  const ids=new Set((S.farm||[]).map(f=>f.id));
  return[...pend.filter(f=>!ids.has(f.id)),...(S.farm||[])];
 }
 
 function vFarmacias(){
  const nPend=miCola().filter(x=>x.accion==='reportarFarmacia').length;
+ if(!S.farm){try{const c=JSON.parse(localStorage.getItem('saet_farm')||'null');if(c&&c.uid===S.user.id){S.farm=c.l;S.farmViejo=c.t}}catch(e){}}   // lo último guardado, para abrir sin internet
  if(!S.farm||Date.now()-(S.farmT||0)>120000||S.farmPend!==nPend){
   if(!S.farm)$('#vista').innerHTML='<div class="vacio"><span class="carga oscura"></span> Cargando visitas a farmacias…</div>';
   S.farmT=Date.now();S.farmPend=nPend;
-  api('farmacias').then(l=>{S.farm=l;if(S.vista==='farmacias')vFarmacias()}).catch(e=>{if(!S.farm&&S.vista==='farmacias')$('#vista').innerHTML=`<div class="vacio">${esc(e.message)}<br><button class="btn sec" onclick="S.farmT=0;vFarmacias()">Reintentar</button></div>`});
+  api('farmacias').then(l=>{S.farm=l;S.farmViejo=0;try{localStorage.setItem('saet_farm',JSON.stringify({uid:S.user.id,t:Date.now(),l:l.slice(0,400)}))}catch(e){}if(S.vista==='farmacias')vFarmacias()})
+   .catch(e=>{S.farmT=0;if(S.vista!=='farmacias')return;if(!S.farm){S.farm=[];S.farmViejo=-1}vFarmacias()});
   if(!S.farm)return;
  }
  if(!puedeFarmacia()) return panelFarmacias();
@@ -31,7 +44,7 @@ function vFarmacias(){
  const muns=[...new Set(todas.map(x=>x.municipio))].sort(),mons=[...new Map(todas.map(x=>[x.monitorId,x.monitorNombre])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
  const distintas=new Set(l.map(x=>normT(x.farmacia)+'|'+x.municipio)).size,sem=l.filter(x=>x.fecha.slice(0,10)>=iso(lunes(new Date()))).length;
  const quien='Tus visitas · '+esc(u.rol==='subregional'?u.zona:u.region);
- $('#vista').innerHTML=`<div class="card panel-filtros"><div class="pf-cab"><div><h3>${ic('farmacia')} Visitas a farmacias</h3><p class="sm mute">${quien}</p></div>
+ $('#vista').innerHTML=`${avisoFarm()}<div class="card panel-filtros"><div class="pf-cab"><div><h3>${ic('farmacia')} Visitas a farmacias</h3><p class="sm mute">${quien}</p></div>
   <div class="fila wrap"><button class="btn sec" onclick="excelFarmacias()">${ic('reportes')} Excel</button>${puedeFarmacia()?`<button class="btn" onclick="formaFarmacia()">${ic('mas')} Reportar visita</button>`:''}</div></div>
   <div class="filtros" style="margin-top:12px">
    <div class="seg">${[['','Todo'],['mes','Este mes'],['semana','Esta semana']].map(([k,t])=>`<button class="${(f.per||'')===k?'on':''}" onclick="S.f.per='${k}';vFarmacias()">${t}</button>`).join('')}</div>
@@ -43,6 +56,7 @@ function vFarmacias(){
  ${l.length?`<div class="farm-grid">${l.map(tarjetaFarmacia).join('')}</div>`:`<div class="vacio">${todas.length?'Ninguna visita coincide con los filtros.':puedeFarmacia()?'Aún no reportas visitas a farmacias. Toca <b>Reportar visita</b> cuando estés en una.':'Aún no hay visitas a farmacias reportadas.'}</div>`}`;
 }
 
+const avisoFarm=()=>S.farmViejo?`<div class="aviso-farm"><b>⚠</b> Sin conexión: ${S.farmViejo>0?'estás viendo lo último guardado en este teléfono ('+new Date(S.farmViejo).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+')':'no se pudieron cargar los reportes'}. ${puedeFarmacia()?'Puedes reportar visitas normalmente: se envían solas al volver la señal.':''}</div>`:'';
 function tarjetaFarmacia(x){
  return`<div class="card farm-card"><button class="farm-foto" onclick="verFarmacia('${x.id}')" aria-label="Ver visita"><img loading="lazy" src="${esc(foto(x.fotoFachada))}" alt="Fachada de ${esc(x.farmacia)}">
   ${x.porEnviar?'<span class="badge b-oro">Por enviar</span>':''}</button>
@@ -51,7 +65,7 @@ function tarjetaFarmacia(x){
   <p class="sm mute">${ic('agenda')} ${esc(x.horario)}</p>
   <p class="sm">${ic('perfil')} ${esc(x.encargado)} · <a href="tel:${esc(x.telefono)}">${esc(telTxt(x.telefono))}</a></p>
   <div class="fila farm-pie"><span class="sm mute sp">${!puedeFarmacia()?esc(x.monitorNombre)+' · ':''}${fechaTxt(x.fecha)} ${esc(x.fecha.slice(11,16))}</span>
-  ${x.lat?`<a class="btn sec ch" target="_blank" rel="noopener" href="${mapsUrl(x.lat,x.lng)}">${ic('visitas')} Mapa</a>`:'<span class="sm" style="color:var(--warn)">Sin GPS</span>'}</div></div></div>`}
+  ${ligaMapa(x)?`<a class="btn sec ch" target="_blank" rel="noopener" href="${esc(ligaMapa(x))}">${ic('visitas')} Mapa</a>`:'<span class="sm" style="color:var(--warn)">Sin ubicación</span>'}</div></div></div>`}
 const telTxt=t=>String(t||'').replace(/(\d{3})(\d{3})(\d{4})/,'$1 $2 $3');
 
 function verFarmacia(id){const x=listaFarmacias().find(f=>f.id===id);if(!x)return;
@@ -60,7 +74,7 @@ function verFarmacia(id){const x=listaFarmacias().find(f=>f.id===id);if(!x)retur
  <div class="farm-fotos"><figure><img src="${esc(foto(x.fotoReunion))}" alt="Reunión" onclick="ampliar(this.src)"><figcaption>Reunión</figcaption></figure>
   <figure><img src="${esc(foto(x.fotoFachada))}" alt="Fachada" onclick="ampliar(this.src)"><figcaption>Fachada</figcaption></figure></div>
  <dl class="farm-datos"><dt>Dirección</dt><dd>${esc(x.direccion)}</dd>
-  <dt>Ubicación</dt><dd>${x.lat?`<a target="_blank" rel="noopener" href="${mapsUrl(x.lat,x.lng)}">Abrir en Google Maps</a> <small class="mute">(${esc(x.lat)}, ${esc(x.lng)}${x.precision?' · ±'+esc(x.precision)+' m':''})</small>`:'<span style="color:var(--warn)">No se registró ubicación</span>'}</dd>
+  <dt>Ubicación</dt><dd>${ligaMapa(x)?`<a target="_blank" rel="noopener" href="${esc(ligaMapa(x))}">Abrir en Google Maps</a>${x.lat?` <small class="mute">(${esc(x.lat)}, ${esc(x.lng)})</small>`:''}`:'<span style="color:var(--warn)">No se registró ubicación</span>'}</dd>
   <dt>Horario de atención</dt><dd>${esc(x.horario)}</dd>
   <dt>Encargado de tienda</dt><dd>${esc(x.encargado)}</dd>
   <dt>Teléfono</dt><dd><a href="tel:${esc(x.telefono)}">${esc(telTxt(x.telefono))}</a> · <a target="_blank" rel="noopener" href="https://wa.me/52${esc(x.telefono)}">WhatsApp</a></dd>
@@ -74,17 +88,19 @@ function borrarFarmacia(id,b){if(!confirm('¿Borrar este reporte de visita?'))re
 
 /* ── Formulario del monitor ── */
 function formaFarmacia(){
- const muns=S.zonas.filter(z=>z.region===S.user.region&&(S.user.rol!=='subregional'||z.zona===S.user.zona));S.farmFotos={};S.farmGeo=null;
+ const muns=S.zonas.filter(z=>z.region===S.user.region&&(S.user.rol!=='subregional'||z.zona===S.user.zona));S.farmFotos={};S.farmPrec='';
  const slot=(k,t,ayuda)=>`<div class="farm-slot" id="fs_${k}"><div class="fs-vista" id="fv_${k}"><span>${ic('evidencias')}</span><b>${t}</b><small>${ayuda}</small></div>
   <div class="fila wrap"><label class="btn ch" style="margin:0">Tomar foto<input type="file" accept="image/*" capture="environment" class="hide" onchange="fotoFarmacia(this,'${k}')"></label>
   <label class="btn sec ch" style="margin:0">Galería<input type="file" accept="image/*" class="hide" onchange="fotoFarmacia(this,'${k}')"></label></div></div>`;
- modal(`<h2>Reportar visita a farmacia</h2><p class="mute" style="margin:-8px 0 14px">Llénalo estando en la farmacia: se guarda tu ubicación.</p>
+ modal(`<h2>Reportar visita a farmacia</h2><p class="mute" style="margin:-8px 0 14px">${navigator.onLine||DEMO?'Puedes llenarlo aunque no tengas señal.':'<b style="color:var(--warn)">Estás sin internet:</b> llénalo normal, se guarda en tu teléfono y se envía solo cuando vuelva la señal.'}</p>
  <div class="paso"><i>1</i>Farmacia</div>
  <div class="campo"><label for="fN">Nombre de la farmacia *</label><input id="fN" placeholder="Ej. Farmacia del Bienestar Tamulté"></div>
  <div class="campo"><label for="fM">Municipio *</label><select id="fM">${muns.length===1?'':'<option value="">Elige…</option>'}${muns.map(z=>`<option>${esc(z.zona)}</option>`).join('')}</select></div>
  <div class="campo"><label for="fD">Dirección *</label><textarea id="fD" rows="2" placeholder="Calle, número, colonia o localidad"></textarea></div>
  <div class="paso"><i>2</i>Ubicación de la farmacia</div>
- <div class="farm-gps"><p class="sm" id="fG">Obteniendo ubicación…</p><button type="button" class="btn sec ch" onclick="gpsFarmacia()">Volver a tomar</button></div>
+ <div class="campo"><label for="fU">Link de Google Maps *</label><input id="fU" inputmode="url" autocomplete="off" placeholder="https://maps.app.goo.gl/…" oninput="revisarUbic()">
+  <small class="mute" id="fUa">En Google Maps: toca la farmacia → <b>Compartir</b> → <b>Copiar enlace</b> y pégalo aquí.</small>
+  <div class="fila wrap" style="margin-top:6px;gap:8px"><button type="button" class="btn sec ch" onclick="gpsFarmacia(this)">${ic('visitas')} Sin señal: usar mi ubicación</button><small class="mute">Funciona sin internet: pone tus coordenadas en el campo.</small></div></div>
  <div class="paso"><i>3</i>Atención</div>
  <div class="campo"><label for="fH">Horario de atención *</label><input id="fH" placeholder="Ej. Lunes a sábado de 8:00 a 21:00"></div>
  <div class="dos"><div class="campo"><label for="fE">Nombre del encargado de tienda *</label><input id="fE" autocomplete="off"></div>
@@ -93,35 +109,34 @@ function formaFarmacia(){
  <div class="farm-slots">${slot('reunion','Foto de la reunión','Con el encargado de la tienda')}${slot('fachada','Foto de la fachada','Que se vea el nombre')}</div>
  <div class="campo" style="margin-top:12px"><label for="fO">Observaciones <small class="mute">(opcional)</small></label><textarea id="fO" rows="2" placeholder="Acuerdos, abasto, lo que te comentaron…"></textarea></div>
  <button class="btn grande" onclick="enviarFarmacia(this)">Enviar reporte</button>`,640);
- gpsFarmacia();
 }
-function gpsFarmacia(){const g=$('#fG');if(!g)return;
- if(!navigator.geolocation){g.innerHTML='<b style="color:var(--warn)">Este teléfono no da ubicación.</b>';return}
- g.innerHTML='<span class="carga oscura"></span> Obteniendo ubicación…';
- navigator.geolocation.getCurrentPosition(p=>{S.farmGeo={lat:p.coords.latitude.toFixed(6),lng:p.coords.longitude.toFixed(6),precision:String(Math.round(p.coords.accuracy||0))};const g=$('#fG');
-  if(g)g.innerHTML=`<b style="color:var(--ok)">✓ Ubicación registrada</b> <span class="mute">±${S.farmGeo.precision} m</span> · <a target="_blank" rel="noopener" href="${mapsUrl(S.farmGeo.lat,S.farmGeo.lng)}">ver en el mapa</a>`},
-  ()=>{const g=$('#fG');if(g)g.innerHTML='<b style="color:var(--warn)">Sin ubicación:</b> activa la ubicación del teléfono y toca "Volver a tomar".'},{enableHighAccuracy:true,timeout:12000,maximumAge:0})}
+function revisarUbic(){const v=val('fU'),a=$('#fUa');if(!a)return;const u=ubicMapa(v);
+ a.innerHTML=!v?'En Google Maps: toca la farmacia → <b>Compartir</b> → <b>Copiar enlace</b> y pégalo aquí.':u?`<b style="color:var(--ok)">✓ Ubicación válida</b>${u.lat?` <span class="mute">(${u.lat}, ${u.lng})</span>`:''}`:'<b style="color:var(--bad)">Eso no parece un link de Google Maps.</b> Pega el enlace completo o unas coordenadas (ej. 17.9869, -92.9303).'}
+/* El GPS del teléfono funciona aunque no haya datos ni internet: pone las coordenadas en el campo */
+function gpsFarmacia(b){if(!navigator.geolocation)return toast('Este teléfono no da ubicación');const t=b.innerHTML;b.disabled=true;b.innerHTML='<span class="carga oscura"></span> Ubicando…';
+ navigator.geolocation.getCurrentPosition(p=>{b.disabled=false;b.innerHTML=t;const e=$('#fU');if(e){e.value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);revisarUbic()}S.farmPrec=String(Math.round(p.coords.accuracy||0))},
+  ()=>{b.disabled=false;b.innerHTML=t;toast('No se pudo obtener tu ubicación: actívala en el teléfono')},{enableHighAccuracy:true,timeout:20000,maximumAge:60000})}
 async function fotoFarmacia(inp,k){const file=inp.files[0];inp.value='';if(!file)return;
  try{S.farmFotos[k]=await comprimir(file);const v=$('#fv_'+k);if(v){v.innerHTML=`<img src="${S.farmFotos[k]}" alt="">`;v.classList.add('lista')}}catch(e){toast(e.message)}}
 function enviarFarmacia(b){ocupado(b,async()=>{
  const d={id:idNuevo('F'),farmacia:val('fN'),municipio:val('fM'),direccion:val('fD'),horario:val('fH'),encargado:val('fE'),telefono:val('fT').replace(/\D/g,'').slice(-10),observaciones:val('fO'),fecha:ahoraTxt(),
-  lat:S.farmGeo?S.farmGeo.lat:'',lng:S.farmGeo?S.farmGeo.lng:'',precision:S.farmGeo?S.farmGeo.precision:'',fotoReunion:S.farmFotos.reunion||'',fotoFachada:S.farmFotos.fachada||''};
+  mapa:val('fU'),precision:/^\d+,/.test(val('fU').trim())&&S.farmPrec?S.farmPrec:'',fotoReunion:S.farmFotos.reunion||'',fotoFachada:S.farmFotos.fachada||''};
  if(!d.farmacia)throw new Error('Escribe el nombre de la farmacia');
  if(!d.municipio)throw new Error('Elige el municipio');
  if(!d.direccion)throw new Error('Escribe la dirección');
+ if(!ubicMapa(d.mapa))throw new Error('Pega el link de Google Maps de la farmacia (o usa tu ubicación)');
  if(!d.horario)throw new Error('Escribe el horario de atención');
  if(!d.encargado)throw new Error('Escribe el nombre del encargado de la tienda');
  if(d.telefono.length!==10)throw new Error('El número del encargado debe tener 10 dígitos');
  if(!d.fotoReunion)throw new Error('Falta la foto de la reunión');
  if(!d.fotoFachada)throw new Error('Falta la foto de la fachada');
- if(!d.lat&&!confirm('No se pudo registrar la ubicación. ¿Enviar el reporte sin ubicación?'))return;
  await encolar('reportarFarmacia',d);
  if(DEMO)S.farmT=0;
  cerrar();vFarmacias();toast(DEMO||navigator.onLine?'Visita a farmacia registrada ✓':'Sin señal: el reporte quedó guardado y se enviará solo al volver la conexión.')})}
 
 /* ── Excel con todas las visitas filtradas ── */
 function excelFarmacias(){const l=(S.farmVis||listaFarmacias()).filter(x=>!x.porEnviar);if(!l.length)return toast('No hay visitas para descargar');
- const filas=l.map(x=>({'Fecha':x.fecha,'Región':x.region,'Municipio':x.municipio,'Farmacia':x.farmacia,'Dirección':x.direccion,'Latitud':x.lat,'Longitud':x.lng,'Mapa':x.lat?mapsUrl(x.lat,x.lng):'',
+ const filas=l.map(x=>({'Fecha':x.fecha,'Región':x.region,'Municipio':x.municipio,'Farmacia':x.farmacia,'Dirección':x.direccion,'Latitud':x.lat,'Longitud':x.lng,'Mapa':ligaMapa(x),
   'Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Foto reunión':x.fotoReunion,'Foto fachada':x.fotoFachada,'Observaciones':x.observaciones,'Reportó':x.monitorNombre}));
  const a=document.createElement('a');a.href=URL.createObjectURL(libroExcel({'Visitas a farmacias':filas}));a.download=`SAET_Farmacias_${hoy()}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
  toast('Excel descargado con '+l.length+' visitas')}
@@ -141,7 +156,7 @@ function panelFarmacias(){
  const regs=[...new Set(S.zonas.map(z=>z.region))].sort(),zonasAlc=S.zonas.filter(z=>(adm||z.region===u.region)&&(!f.reg||z.region===f.reg));
  const monsAlc=S.personal.filter(p=>REPORTAN_FARM.includes(p.rol)&&p.estatus==='Activo'&&(adm||p.region===u.region)&&(!f.reg||p.region===f.reg));
  const tabs=[['panel','Panel'],['mapa','Mapa'],['directorio','Directorio de farmacias'],['visitas','Visitas']];
- $('#vista').innerHTML=`<div class="card panel-filtros"><div class="pf-cab"><div><h3>${ic('farmacia')} Farmacias · ${adm?'Todo el estado':esc(u.region)}</h3><p class="sm mute">Visitas que reportan los monitores: ubicación, encargado de tienda, fotos y cobertura por municipio.</p></div>
+ $('#vista').innerHTML=`${avisoFarm()}<div class="card panel-filtros"><div class="pf-cab"><div><h3>${ic('farmacia')} Farmacias · ${adm?'Todo el estado':esc(u.region)}</h3><p class="sm mute">Visitas que reportan los monitores: ubicación, encargado de tienda, fotos y cobertura por municipio.</p></div>
   <button class="btn sec" onclick="excelPanelFarm()">${ic('reportes')} Descargar Excel</button></div>
   <div class="filtros" style="margin-top:12px">
    <div class="seg">${[['','Todo'],['30','30 días'],['mes','Este mes'],['semana','Esta semana']].map(([k,t])=>`<button class="${(f.per||'')===k?'on':''}" onclick="S.f.per='${k}';vFarmacias()">${t}</button>`).join('')}</div>
@@ -150,13 +165,13 @@ function panelFarmacias(){
    <select onchange="S.f.mon=this.value;vFarmacias()" aria-label="Monitor"><option value="">Monitores y subregionales</option>${monsAlc.map(p=>`<option value="${p.id}" ${f.mon===p.id?'selected':''}>${esc(p.nombre)}</option>`).join('')}</select>
    <input placeholder="Buscar farmacia, dirección o encargado…" value="${esc(f.q||'')}" onchange="S.f.q=this.value;vFarmacias()"></div></div>
  <div class="filtros"><div class="tabs">${tabs.map(([k,t])=>`<button class="${tab===k?'on':''}" onclick="S.farmTab='${k}';vFarmacias()">${t}</button>`).join('')}</div></div>
- <div id="farmCuerpo">${tab==='panel'?panelFarmResumen(l,zonasAlc,monsAlc,adm&&!f.reg):tab==='mapa'?`<div class="card"><div class="mapa" id="mapaFarm"></div><p class="sm mute" style="margin-top:8px">${num(l.filter(x=>x.lat).length)} de ${num(l.length)} visitas tienen ubicación. Toca un punto para ver la farmacia.</p></div>`
+ <div id="farmCuerpo">${tab==='panel'?panelFarmResumen(l,zonasAlc,monsAlc,adm&&!f.reg):tab==='mapa'?`<div class="card"><div class="mapa" id="mapaFarm"></div><p class="sm mute" style="margin-top:8px">${num(l.filter(x=>x.lat).length)} de ${num(l.length)} visitas aparecen en el mapa. Toca un punto para ver la farmacia.</p></div>`
   :tab==='directorio'?panelFarmDirectorio(l):l.length?`<div class="farm-grid">${l.map(tarjetaFarmacia).join('')}</div>`:'<div class="vacio">Ninguna visita coincide con los filtros.</div>'}</div>`;
  if(tab==='mapa') mapaFarmacias(l).catch(e=>{const m=$('#mapaFarm');if(m)m.innerHTML=`<div class="vacio">${esc(e.message)}</div>`});
 }
 
 function panelFarmResumen(l,zonasAlc,monsAlc,porRegion){
- const dir=directorioFarm(l),munCub=new Set(l.map(x=>x.municipio)),conGps=l.filter(x=>x.lat).length;
+ const dir=directorioFarm(l),munCub=new Set(l.map(x=>x.municipio)),conGps=l.filter(x=>ligaMapa(x)).length;
  const porMon={};l.forEach(x=>{const m=porMon[x.monitorId]=porMon[x.monitorId]||{n:0,farm:new Set(),ult:''};m.n++;m.farm.add(claveFarm(x));if(x.fecha>m.ult)m.ult=x.fecha});
  const ultTodo={};listaFarmacias().forEach(x=>{if(!x.porEnviar&&(!ultTodo[x.monitorId]||x.fecha>ultTodo[x.monitorId]))ultTodo[x.monitorId]=x.fecha});
  const filas=monsAlc.map(p=>({p,m:porMon[p.id]||{n:0,farm:new Set(),ult:''},ult:ultTodo[p.id]||''})).sort((a,b)=>b.m.n-a.m.n||a.p.nombre.localeCompare(b.p.nombre));
@@ -172,7 +187,7 @@ function panelFarmResumen(l,zonasAlc,monsAlc,porRegion){
   <div class="kpi"><b>${num(dir.length)}</b><span>Farmacias distintas</span></div>
   <div class="kpi"><b>${num(munCub.size)}<small>/${zonasAlc.length}</small></b><span>Municipios cubiertos · ${pct(munCub.size,zonasAlc.length)}%</span></div>
   <div class="kpi"><b>${num(reportando)}<small>/${monsAlc.length}</small></b><span>Monitores que reportaron</span></div>
-  <div class="kpi"><b>${pct(conGps,l.length)}%</b><span>Con ubicación GPS</span></div></div>
+  <div class="kpi"><b>${pct(conGps,l.length)}%</b><span>Con ubicación en el mapa</span></div></div>
  <div class="dos-col" style="margin-top:16px">
   <div class="card"><h3 class="tit-sec">Visitas por ${porRegion?'región':'municipio'}</h3>${barrasConteo(conteo)}</div>
   <div class="card"><h3 class="tit-sec">Visitas por semana</h3><div class="farm-sem">${semanas.map((s,i)=>`<div title="${s.n} visitas · semana del ${fechaTxt(s.d)}"><span>${s.n||''}</span><i style="height:${Math.max(3,s.n/maxS*100)}%;${i===7?'background:var(--oro)':''}"></i><small>${new Date(s.d+'T12:00').toLocaleDateString('es-MX',{day:'numeric',month:'short'})}</small></div>`).join('')}</div>
@@ -192,7 +207,7 @@ function panelFarmDirectorio(l){const dir=directorioFarm(l);
   <td><b>${esc(x.farmacia)}</b><br><small class="mute">${esc(x.direccion)}</small></td><td class="sm">${esc(x.municipio)}</td>
   <td class="sm">${esc(x.encargado)}<br><a class="nowrap" href="tel:${esc(x.telefono)}">${esc(telTxt(x.telefono))}</a></td><td class="sm">${esc(x.horario)}</td>
   <td><b>${g.visitas.length}</b></td><td class="sm nowrap">${fechaTxt(x.fecha)}<br><small class="mute">${esc([...g.monitores].join(', '))}</small></td>
-  <td class="nowrap"><button class="btn sec ch" onclick="verFarmacia('${x.id}')">Ver</button>${x.lat?` <a class="btn sec ch" target="_blank" rel="noopener" href="${mapsUrl(x.lat,x.lng)}">${ic('visitas')}</a>`:''}</td></tr>`}).join('')}</table></div></div>`}
+  <td class="nowrap"><button class="btn sec ch" onclick="verFarmacia('${x.id}')">Ver</button>${ligaMapa(x)?` <a class="btn sec ch" target="_blank" rel="noopener" href="${esc(ligaMapa(x))}">${ic('visitas')}</a>`:''}</td></tr>`}).join('')}</table></div></div>`}
 
 async function mapaFarmacias(l){await cargarLeaflet();const el=$('#mapaFarm');if(!el)return;
  const m=L.map(el,{scrollWheelZoom:false});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
@@ -207,8 +222,8 @@ function excelPanelFarm(){const l=filtrarFarm();if(!l.length)return toast('No ha
  const u=S.user,adm=u.rol==='admin',f=S.f,ult={};l.forEach(x=>{if(!ult[x.monitorId]||x.fecha>ult[x.monitorId].fecha)ult[x.monitorId]=x});
  const mons=S.personal.filter(p=>REPORTAN_FARM.includes(p.rol)&&p.estatus==='Activo'&&(adm||p.region===u.region)&&(!f.reg||p.region===f.reg));
  const hojas={
-  'Visitas':l.map(x=>({'Fecha':x.fecha,'Región':x.region,'Municipio':x.municipio,'Farmacia':x.farmacia,'Dirección':x.direccion,'Latitud':x.lat,'Longitud':x.lng,'Mapa':x.lat?mapsUrl(x.lat,x.lng):'','Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Foto reunión':x.fotoReunion,'Foto fachada':x.fotoFachada,'Observaciones':x.observaciones,'Reportó':x.monitorNombre})),
-  'Directorio':directorioFarm(l).map(g=>{const x=g.u;return{'Farmacia':x.farmacia,'Región':x.region,'Municipio':x.municipio,'Dirección':x.direccion,'Mapa':x.lat?mapsUrl(x.lat,x.lng):'','Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Visitas':g.visitas.length,'Última visita':x.fecha,'Monitores':[...g.monitores].join(', ')}}),
+  'Visitas':l.map(x=>({'Fecha':x.fecha,'Región':x.region,'Municipio':x.municipio,'Farmacia':x.farmacia,'Dirección':x.direccion,'Latitud':x.lat,'Longitud':x.lng,'Mapa':ligaMapa(x),'Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Foto reunión':x.fotoReunion,'Foto fachada':x.fotoFachada,'Observaciones':x.observaciones,'Reportó':x.monitorNombre})),
+  'Directorio':directorioFarm(l).map(g=>{const x=g.u;return{'Farmacia':x.farmacia,'Región':x.region,'Municipio':x.municipio,'Dirección':x.direccion,'Mapa':ligaMapa(x),'Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Visitas':g.visitas.length,'Última visita':x.fecha,'Monitores':[...g.monitores].join(', ')}}),
   'Monitores y subregionales':mons.map(p=>{const v=l.filter(x=>x.monitorId===p.id);return{'Nombre':p.nombre,'Cargo':p.rol==='subregional'?'Subregional':'Monitor','Región':p.region,'Subregión':p.rol==='subregional'?p.zona:'','Teléfono':p.telefono||'','Visitas':v.length,'Farmacias distintas':new Set(v.map(claveFarm)).size,'Última visita':ult[p.id]?ult[p.id].fecha:'Sin visitas'}})};
  const a=document.createElement('a');a.href=URL.createObjectURL(libroExcel(hojas));a.download=`SAET_Farmacias_${adm?(f.reg||'Estado'):u.region}_${hoy()}.xlsx`.replace(/\s+/g,'_');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
  toast('Excel descargado: visitas, directorio y monitores')}

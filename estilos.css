@@ -461,3 +461,4 @@ button.tile2:hover{transform:translateY(-1px)}.tile2.on{outline:2px solid var(--
 @media(max-width:1000px){.kpis.kpis-farm5{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:600px){.kpis.kpis-farm5{grid-template-columns:repeat(2,1fr)}.farm-sem{height:150px;gap:4px}.farm-sem small{font-size:9px}}
 .farm-mon,.farm-dir{min-width:640px}.farm-mon td:first-child{white-space:nowrap}
+.aviso-farm{display:flex;gap:8px;align-items:center;background:#FFF6E5;border:1px solid #F0D9A8;color:#7A5410;border-radius:14px;padding:10px 14px;margin-bottom:14px;font-size:13px}.aviso-farm svg{width:18px;height:18px;flex:none}

@@ -75,7 +75,7 @@ function demoApi(accion,d){
    return u.rol==='admin'||(['regional','monitor','enlacereg'].includes(u.rol)&&p.region===u.region)||(['encargado','subregional'].includes(u.rol)&&p.zona===u.zona)};
   if(accion==='personalCarga') return DB.personal.filter(p=>p.id!==u.id&&asigD(p)).map(({id,nombre,curp,rol,puesto,region,zona,estatus})=>({id,nombre,curp,rol,puesto,region,zona,estatus}));
   if(accion==='reportarFarmacia'){if(!['monitor','subregional'].includes(u.rol))throw new Error('Solo monitores y subregionales reportan visitas a farmacias');if(!DB.farm)sembrarFarmacias();if(DB.farm.some(f=>f.id===d.id))return{repetida:true};
-   const f={...d,monitorId:u.id,monitorNombre:u.nombre,region:u.region,registrado:hoy()+' '+new Date().toTimeString().slice(0,5)};DB.farm.unshift(f);return{farmacia:f}}
+   const ub=ubicMapa(d.mapa);if(!ub)throw new Error('Pega el link de Google Maps de la farmacia (o sus coordenadas)');const f={...d,...ub,monitorId:u.id,monitorNombre:u.nombre,region:u.region,registrado:hoy()+' '+new Date().toTimeString().slice(0,5)};DB.farm.unshift(f);return{farmacia:f}}
   if(accion==='farmacias'){if(!DB.farm)sembrarFarmacias();return DB.farm.filter(f=>u.rol==='admin'||(u.rol==='regional'&&f.region===u.region)||f.monitorId===u.id).map(f=>({...f})).sort((a,b)=>a.fecha<b.fecha?1:-1)}
   if(accion==='eliminarFarmacia'){DB.farm=(DB.farm||[]).filter(f=>f.id!==d.id);return{ok:true}}
   if(accion==='revisarAsignados') return(d.claves||[]).map(k=>{const n=normT(k),p=DB.personal.find(x=>x.curp.toUpperCase()===k.toUpperCase().split(/—|–| - /).pop().trim()||normT(x.nombre)===normT(k.split(/—|–| - /)[0]));
@@ -184,6 +184,6 @@ function sembrarFarmacias(){DB.farm=[];const nombres=['Farmacia del Bienestar','
  DB.personal.filter(p=>['monitor','subregional'].includes(p.rol)&&p.estatus==='Activo').forEach((m,mi)=>{const zs=DB.zonas.filter(z=>z.region===m.region&&(m.rol!=='subregional'||z.zona===m.zona));if(!zs.length||mi%4===3)return;
   for(let i=0;i<3+(mi%3);i++){const z=zs[(i+mi)%zs.length],c=COORD_DEMO[z.zona]||[17.99,-92.93],k=(n++),nom=nombres[k%nombres.length]+(k%3?'':' Centro'),d=iso(mas(new Date(),-((k*2)%20)));
    DB.farm.push({id:'FDEMO'+k,fecha:d+' '+String(9+k%8).padStart(2,'0')+':'+String((k*13)%60).padStart(2,'0'),monitorId:m.id,monitorNombre:m.nombre,region:m.region,municipio:z.zona,farmacia:nom,
-    direccion:calles[k%calles.length]+' '+(100+k*7)+', Col. Centro',lat:(c[0]+((k%7)-3)*.004).toFixed(6),lng:(c[1]+((k%5)-2)*.004).toFixed(6),precision:String(8+k%20),horario:hor[k%hor.length],
+    direccion:calles[k%calles.length]+' '+(100+k*7)+', Col. Centro',lat:(c[0]+((k%7)-3)*.004).toFixed(6),lng:(c[1]+((k%5)-2)*.004).toFixed(6),mapa:'',precision:String(8+k%20),horario:hor[k%hor.length],
     encargado:enc[k%enc.length],telefono:'993'+String(1000000+k*7919).slice(0,7),observaciones:k%2?'Se acordó colocar el cartel informativo en mostrador.':'',
     fotoReunion:svgDemo('reunion','',cols[k%cols.length]),fotoFachada:svgDemo('fachada',nom.toUpperCase(),cols[k%cols.length]),registrado:d})}})}

@@ -19,3 +19,5 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.user&&!
 /* Actualización en segundo plano cada 1.5 a 2.5 min (al azar, para que 800 teléfonos no consulten en el mismo segundo) */
 (function latido(){setTimeout(async()=>{try{if(S.user&&!DEMO&&!document.hidden){if(miCola().length)await procesarCola();else await sync()}}catch(e){}latido()},90000+Math.random()*60000)})();
 window.addEventListener('error',e=>console.error(e.message));
+/* Copia de la app en el teléfono para que abra sin internet (sw.js) */
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
