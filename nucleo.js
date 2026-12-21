@@ -123,6 +123,7 @@ function aplicar(d){
 /* Si nada cambió, el servidor responde "igual" sin mandar todo de nuevo (más rápido con muchos conectados). Devuelve true si hubo cambios. */
 async function cargar(centro){const r=rangoDe(centro||S.semana||lunes(new Date())),mismo=S.rango&&S.rango.desde===r.desde&&S.rango.hasta===r.hasta&&S.user;
  const d=await api('datos',{...r,firma:mismo?S.firma||'':''});
+ if(d&&d.token)guardarToken(d.token);                 // sesión renovada sola: nadie pierde el acceso
  if(d&&d.igual&&mismo)return false;
  S.rango=r;S.firma=d.firma||'';aplicar(d);return true}
 async function refrescar(){await cargar();pintar()}

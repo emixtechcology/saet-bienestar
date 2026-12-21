@@ -12,13 +12,13 @@ function pantallaAcceso(modo){
 }
 function formaLogin(){
  $('#forma').innerHTML=`<h2>Bienvenido</h2><p class="mute" style="margin-bottom:22px">Entra con tu CURP y tu PIN.</p>
- <div class="campo"><label for="lu">CURP o usuario</label><input id="lu" autocomplete="username" style="text-transform:uppercase"></div>
- <div class="campo"><label for="lp">PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar($('#bEntrar'))"></div>
+ <div class="campo"><label for="lu">CURP o usuario</label><input id="lu" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="Tus 18 letras y números" style="text-transform:uppercase"></div>
+ <div class="campo"><label for="lp">PIN</label><input id="lp" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar($('#bEntrar'))"></div>
  <button class="btn" id="bEntrar" style="width:100%" onclick="entrar(this)">Entrar</button>
  <p class="sm" style="margin-top:16px;text-align:center">¿Eres servidor de la nación y es tu primera vez?<br><a href="#" onclick="formaRegistro();return false"><b>Regístrate aquí</b></a></p>
  ${DEMO?`<div class="demo"><b class="sm">Modo demo · datos de ejemplo</b><p class="sm mute" style="margin:4px 0 10px">Mira el sistema como cada perfil:</p><div class="fila wrap">${Object.keys(ROL).map(r=>`<button class="btn sec ch" onclick="entrarDemo('${r}')">${ROL[r]}</button>`).join('')}</div></div>`:''}`;
 }
-function entrar(b){ocupado(b,async()=>{const d=await api('login',{usuario:val('lu'),pin:val('lp'),...rangoDe(lunes(new Date()))});iniciar(d.token,d.datos)})}
+function entrar(b){if(!DEMO&&!navigator.onLine)return toast('Para entrar la primera vez necesitas internet. Después la app funciona sin señal.');ocupado(b,async()=>{const d=await api('login',{usuario:val('lu'),pin:val('lp'),...rangoDe(lunes(new Date()))});iniciar(d.token,d.datos)})}
 async function entrarDemo(rol){S.user=DB.personal.find(p=>p.rol===rol&&p.estatus==='Activo');iniciar('demo',await api('datos',rangoDe(lunes(new Date()))))}
 function guardarToken(t){S.token=t;try{localStorage.setItem('ceiba_t',t)}catch(e){}}
 function iniciar(token,d){guardarToken(token);S.sup=null;S.rep=null;S.ficha=null;S.avIni=null;S.semana=lunes(new Date());S.rango=rangoDe(S.semana);S.firma=d.firma||'';aplicar(d);S.vista='inicio';S.f={};pintar();procesarCola()}
