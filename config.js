@@ -3,7 +3,7 @@
    1) Pega en API_URL la URL de tu aplicación web de Apps Script (termina en /exec).
       Si la dejas vacía, la app abre en MODO DEMO con datos de ejemplo.
    2) Aquí también puedes editar los catálogos: tipos de actividad, programas y resultados de visita. */
-const API_URL = 'https://script.google.com/macros/s/AKfycbxJvA3UQ1J-t3aBuX0xAabFt2Ot0QKLKp1AIITuH_iIO8DYgOOZR91nH4W80DLdeNcJ1Q/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzMSQKysIbHjmTuvgT0BIrpltcI_svkL9klqAcQrF0Ng9AtxfDDwfj9j061mNgBG06bwQ/exec';
 
 const NOMBRE = 'SAET Bienestar', LEMA = 'Agenda Territorial', SIGLA = 'Sistema de Agenda y Evidencias Territoriales';
 const DEMO = !API_URL;
