@@ -462,3 +462,4 @@ button.tile2:hover{transform:translateY(-1px)}.tile2.on{outline:2px solid var(--
 @media(max-width:600px){.kpis.kpis-farm5{grid-template-columns:repeat(2,1fr)}.farm-sem{height:150px;gap:4px}.farm-sem small{font-size:9px}}
 .farm-mon,.farm-dir{min-width:640px}.farm-mon td:first-child{white-space:nowrap}
 .aviso-farm{display:flex;gap:8px;align-items:center;background:#FFF6E5;border:1px solid #F0D9A8;color:#7A5410;border-radius:14px;padding:10px 14px;margin-bottom:14px;font-size:13px}.aviso-farm svg{width:18px;height:18px;flex:none}
+.banner-act{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:9999;display:flex;gap:12px;align-items:center;background:#6B1532;color:#fff;padding:12px 14px 12px 18px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25);width:min(560px,calc(100% - 24px));font-size:13.5px}.banner-act span{flex:1}.banner-act .btn{background:#C9A15D;color:#3b2a10;border:0}

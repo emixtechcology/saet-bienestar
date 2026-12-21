@@ -2,7 +2,7 @@
    Guarda una copia de la app (pantallas, estilos y logo) en el teléfono. Si no hay señal, la app abre
    desde esa copia; lo que se captura queda en la cola del teléfono y se envía solo al volver la conexión.
    Las consultas al servidor (Apps Script) NO pasan por aquí: siempre van directo. */
-const CACHE = 'saet-app-v21';
+const CACHE = 'saet-app-v22';
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
@@ -25,12 +25,12 @@ self.addEventListener('activate', e => {
 
 /* Primero internet (para tener siempre lo más nuevo); si no hay señal, la copia guardada */
 self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('version.json')) return;   // version.json siempre directo
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     try {
-      const r = await fetch(req);
+      const r = await fetch(req, req.mode === 'navigate' ? { cache: 'no-store' } : undefined);   // la página siempre fresca, nunca de la memoria vieja del navegador
       if (r.ok) c.put(req.mode === 'navigate' ? './index.html' : req, r.clone());
       return r;
     } catch (err) {
