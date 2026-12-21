@@ -2,7 +2,7 @@
    Guarda una copia de la app (pantallas, estilos y logo) en el teléfono. Si no hay señal, la app abre
    desde esa copia; lo que se captura queda en la cola del teléfono y se envía solo al volver la conexión.
    Las consultas al servidor (Apps Script) NO pasan por aquí: siempre van directo. */
-const CACHE = 'saet-app-v19';
+const CACHE = 'saet-app-v20';
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {

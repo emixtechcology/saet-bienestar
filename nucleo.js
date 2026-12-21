@@ -117,16 +117,20 @@ function evidenciaDe(a){if(!a)return null;const p=S.evs.filter(e=>e.actividadId=
 function marcarEquipo(a,est,desde){if(!enEquipo(a))return;const ids=new Set(companeros(a).map(x=>x.id));[...S.acts,...S.equipo].forEach(x=>{if(ids.has(x.id)&&desde.includes(x.estatus))x.estatus=est})}
 function aplicar(d){
  Object.assign(S,{user:d.usuario,zonas:d.zonas,personal:d.personal,acts:d.actividades,evs:d.evidencias,vis:d.visitas,claves:d.claves||[],equipo:d.equipo||[]});
- try{localStorage.setItem('ceiba_c',JSON.stringify({r:S.rango,d}))}catch(e){try{localStorage.removeItem('ceiba_c')}catch(_){}}
+ try{localStorage.setItem('ceiba_c',JSON.stringify({r:S.rango,f:d.firma||'',d}))}catch(e){try{localStorage.removeItem('ceiba_c')}catch(_){}}
  aplicarCola();
 }
-async function cargar(centro){const r=rangoDe(centro||S.semana||lunes(new Date())),d=await api('datos',r);S.rango=r;aplicar(d)}
+/* Si nada cambió, el servidor responde "igual" sin mandar todo de nuevo (más rápido con muchos conectados). Devuelve true si hubo cambios. */
+async function cargar(centro){const r=rangoDe(centro||S.semana||lunes(new Date())),mismo=S.rango&&S.rango.desde===r.desde&&S.rango.hasta===r.hasta&&S.user;
+ const d=await api('datos',{...r,firma:mismo?S.firma||'':''});
+ if(d&&d.igual&&mismo)return false;
+ S.rango=r;S.firma=d.firma||'';aplicar(d);return true}
 async function refrescar(){await cargar();pintar()}
 /* Actualización silenciosa en segundo plano: no interrumpe si hay una ventana abierta o se está escribiendo. */
 let sincronizando=false;
 async function sync(){
  if(!S.user||sincronizando) return; sincronizando=true;
- try{await cargar();const ae=document.activeElement;if(S.user&&$('#modal').classList.contains('hide')&&!(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)))pintar()}
+ try{if(!await cargar())return;const ae=document.activeElement;if(S.user&&$('#modal').classList.contains('hide')&&!(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)))pintar()}
  catch(e){if(e.message==='SESION'){salir();toast('Tu sesión terminó. Entra de nuevo.')}}
  finally{sincronizando=false}
 }
