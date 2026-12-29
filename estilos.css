@@ -463,3 +463,12 @@ button.tile2:hover{transform:translateY(-1px)}.tile2.on{outline:2px solid var(--
 .farm-mon,.farm-dir{min-width:640px}.farm-mon td:first-child{white-space:nowrap}
 .aviso-farm{display:flex;gap:8px;align-items:center;background:#FFF6E5;border:1px solid #F0D9A8;color:#7A5410;border-radius:14px;padding:10px 14px;margin-bottom:14px;font-size:13px}.aviso-farm svg{width:18px;height:18px;flex:none}
 .banner-act{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:9999;display:flex;gap:12px;align-items:center;background:#6B1532;color:#fff;padding:12px 14px 12px 18px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25);width:min(560px,calc(100% - 24px));font-size:13.5px}.banner-act span{flex:1}.banner-act .btn{background:#C9A15D;color:#3b2a10;border:0}
+/* Menú lateral: se desliza si no cabe y "Cerrar sesión" queda siempre visible abajo */
+.side{height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding-bottom:0;scrollbar-width:none}
+.side::-webkit-scrollbar{display:none}
+.side>*{flex-shrink:0}
+.side .pie{position:sticky;bottom:0;background:var(--g900);margin-left:-16px;margin-right:-16px;padding:8px 16px calc(10px + env(safe-area-inset-bottom))}
+
+/* Permisos y vacaciones; personas que no reportan farmacias */
+.b-Permiso{background:#EDE7F3;color:#5E4380}.chip.e-Permiso,.mini-act.e-Permiso{border-color:#8A6FB0}
+.farm-exentos{margin-top:14px;padding:12px 14px;background:var(--g50);border:1px solid var(--linea);border-radius:14px}.farm-exentos p{margin:2px 0 8px}.farm-exentos .fila{padding:6px 0;border-top:1px solid var(--linea)}

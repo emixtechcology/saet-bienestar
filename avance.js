@@ -25,7 +25,7 @@ function barrasAvance(lista){
   <span class="bl">${esc(x.nombre)}</span><span class="bt"><i style="width:${x.cumplimiento||0}%;background:${s.c}"></i></span><span class="bv">${pctTxt(x.cumplimiento)} <small>${s.t}</small></span></div>`}).join('')}</div>`}
 // Barras simples de conteo (tipos, programas, resultados): una sola serie, con el número escrito
 function barrasConteo(obj,clave){
- const l=Object.entries(obj).map(([k,v])=>[k,typeof v==='object'?v[clave||'total']:v]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,8),max=Math.max(1,...l.map(x=>x[1]));
+ const l=Object.entries(obj).map(([k,v])=>[k,typeof v==='object'?v[clave||'total']:v]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,12),max=Math.max(1,...l.map(x=>x[1]));
  if(!l.length) return'<div class="vacio sm">Sin datos en el periodo.</div>';
  return`<div class="bars">${l.map(([k,v])=>`<div class="bar"><span class="bl">${esc(k)}</span><span class="bt"><i style="width:${v/max*100}%;background:${COLOR_CUMPLIDA}"></i></span><span class="bv">${num(v)}</span></div>`).join('')}</div>`}
 // Columnas apiladas por día o mes: con evidencia (abajo) y sin evidencia (arriba), con leyenda y detalle al pasar el dedo
@@ -79,7 +79,9 @@ function kpis(t){return`<div class="kpis">
  <div class="kpi alerta"><b>${num(t.vencidas)}</b><span>Vencidas</span></div>
  <div class="kpi alerta" title="Confiables: ${num(t.evConfiables)} · Por revisar: ${num(t.evRevisar)}"><b>${num(t.evSospechosas)}</b><span>Evidencias sospechosas<br><small>${num(t.evConfiables)} confiables · ${num(t.evRevisar)} por revisar</small></span></div>
  <div class="kpi"><b>${num(t.visitas)}</b><span>Visitas de supervisión</span></div>
- <div class="kpi"><b>${num(t.servidoresConActividad)}<small>/${num(t.servidores)}</small></b><span>Servidores con actividad</span></div></div>`}
+ <div class="kpi"><b>${num(t.servidoresConActividad)}<small>/${num(t.servidores)}</small></b><span>Servidores con actividad</span></div>
+ <div class="kpi"><b>${num(t.permisos||0)}</b><span>Permisos o vacaciones<br><small>no afectan el cumplimiento</small></span></div>
+ <div class="kpi"><b>${num(t.incapacidades||0)}</b><span>Incapacidades</span></div></div>`}
 
 /* ── Documento completo ── */
 function cabecera(titulo,r,sub){return`<header class="doc-cab"><img src="${LOGO}" alt=""><div class="sp"><small>${NOMBRE} · Reporte de avance territorial</small><h2>${esc(titulo)}</h2><p>${periodoTxt(r)}${sub?' · '+sub:''}</p></div></header>`}
@@ -105,7 +107,7 @@ function docReporte(r,iaTexto,paquete){
 }
 
 /* ── Paquete: una hoja por cada región (o por cada municipio si el reporte es de una región) ── */
-function sumaStats(lista){const s={actividades:0,conEvidencia:0,validadas:0,porValidar:0,rechazadas:0,pendientes:0,vencidas:0,visitas:0,servidores:0,servidoresConActividad:0,evConfiables:0,evRevisar:0,evSospechosas:0};
+function sumaStats(lista){const s={actividades:0,conEvidencia:0,validadas:0,porValidar:0,rechazadas:0,pendientes:0,vencidas:0,visitas:0,servidores:0,servidoresConActividad:0,evConfiables:0,evRevisar:0,evSospechosas:0,permisos:0,incapacidades:0};
  lista.forEach(x=>Object.keys(s).forEach(k=>s[k]+=x[k]||0));s.exigibles=s.actividades-s.pendientes;s.cumplimiento=s.exigibles?Math.round(s.conEvidencia/s.exigibles*100):null;return s}
 function paqueteHojas(r){
  const est=r.alcance.tipo==='estado',personas=r.personas;
@@ -120,13 +122,13 @@ function paqueteHojas(r){
 /* ── Salidas: PDF, Excel, WhatsApp ── */
 function imprimirReporte(){document.body.classList.add('imprimiendo');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('imprimiendo'),500)},60)}
 function excelReporte(r){
- const fila=x=>({'Nombre':x.nombre,'Cumplimiento %':x.cumplimiento??'','Exigibles':x.exigibles,'Semáforo':SEMAFORO(x.cumplimiento).t,'Actividades':x.actividades,'Con evidencia':x.conEvidencia,'Validadas':x.validadas,'Por validar':x.porValidar,'Rechazadas':x.rechazadas,'Pendientes':x.pendientes,'Vencidas':x.vencidas,'Evidencias confiables':x.evConfiables||0,'Evidencias por revisar':x.evRevisar||0,'Evidencias sospechosas':x.evSospechosas||0,'Visitas de supervisión':x.visitas,'Servidores activos':x.servidores,'Servidores con actividad':x.servidoresConActividad});
+ const fila=x=>({'Nombre':x.nombre,'Cumplimiento %':x.cumplimiento??'','Exigibles':x.exigibles,'Semáforo':SEMAFORO(x.cumplimiento).t,'Actividades':x.actividades,'Con evidencia':x.conEvidencia,'Validadas':x.validadas,'Por validar':x.porValidar,'Rechazadas':x.rechazadas,'Pendientes':x.pendientes,'Vencidas':x.vencidas,'Permisos o vacaciones':x.permisos||0,'Incapacidades':x.incapacidades||0,'Evidencias confiables':x.evConfiables||0,'Evidencias por revisar':x.evRevisar||0,'Evidencias sospechosas':x.evSospechosas||0,'Visitas de supervisión':x.visitas,'Servidores activos':x.servidores,'Servidores con actividad':x.servidoresConActividad});
  const t=r.total,hojas={
-  'Resumen':[['Alcance',r.alcance.nombre],['Periodo',periodoTxt(r)],['Generado',r.generado+' por '+r.generadoPor],['Cumplimiento % (sobre exigibles)',t.cumplimiento??''],['Actividades programadas',t.actividades],['Exigibles (ya debían hacerse)',t.exigibles],['Con evidencia',t.conEvidencia],['Validadas',t.validadas],['Por validar',t.porValidar],['Rechazadas',t.rechazadas],['Pendientes',t.pendientes],['Vencidas',t.vencidas],['Evidencias confiables',t.evConfiables||0],['Evidencias por revisar',t.evRevisar||0],['Evidencias sospechosas',t.evSospechosas||0],['Visitas de supervisión',t.visitas],['Servidores activos',t.servidores],['Servidores con actividad',t.servidoresConActividad]].map(([a,b])=>({'Indicador':a,'Valor':b}))};
+  'Resumen':[['Alcance',r.alcance.nombre],['Periodo',periodoTxt(r)],['Generado',r.generado+' por '+r.generadoPor],['Cumplimiento % (sobre exigibles)',t.cumplimiento??''],['Actividades programadas',t.actividades],['Exigibles (ya debían hacerse)',t.exigibles],['Con evidencia',t.conEvidencia],['Validadas',t.validadas],['Por validar',t.porValidar],['Rechazadas',t.rechazadas],['Pendientes',t.pendientes],['Vencidas',t.vencidas],['Permisos o vacaciones',t.permisos||0],['Incapacidades',t.incapacidades||0],['Evidencias confiables',t.evConfiables||0],['Evidencias por revisar',t.evRevisar||0],['Evidencias sospechosas',t.evSospechosas||0],['Visitas de supervisión',t.visitas],['Servidores activos',t.servidores],['Servidores con actividad',t.servidoresConActividad]].map(([a,b])=>({'Indicador':a,'Valor':b}))};
  if(r.alcance.tipo==='estado') hojas['Por región']=r.regiones.map(fila);
  if(r.alcance.tipo!=='zona') hojas['Por municipio']=r.zonas.map(x=>({'Región':x.region,...fila(x)}));
  hojas['Por servidor']=r.personas.map(x=>({'Rol':ROL[x.rol]||'','Región':x.region,'Zona':x.zona,...fila(x)}));
- hojas['Por tipo']=Object.entries(r.tipos).map(([k,v])=>({'Tipo':k,'Actividades':v.total,'Con evidencia':v.cumplidas,'Cumplimiento %':pct(v.cumplidas,v.total)}));
+ hojas['Por tipo']=Object.entries(r.tipos).map(([k,v])=>({'Tipo':k,'Actividades':v.total,'Con evidencia':v.cumplidas,'Cumplimiento %':k===TIPO_PERMISO?'No aplica':pct(v.cumplidas,v.total)}));
  hojas['Supervisión por tipo']=Object.entries(r.programas).map(([k,v])=>({'Tipo de visita':k,'Visitas':v}));
  hojas['Calificaciones']=Object.entries(r.resultados).map(([k,v])=>({'Calificación':k,'Servidores':v}));
  hojas['Tendencia']=r.serie.map(x=>({[r.serieTipo==='mes'?'Mes':'Día']:x.etiqueta,'Actividades':x.total,'Con evidencia':x.cumplidas,'Vencidas':x.vencidas}));

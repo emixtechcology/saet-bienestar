@@ -10,6 +10,7 @@ function vPerfil(){const u=S.user;S.selfie=null;
   <button class="btn" onclick="guardarPerfil(this,{correo:val('fE'),telefono:val('fT'),facebook:val('fF'),instagram:val('fI'),selfie:S.selfie||undefined})">Guardar datos</button></div>
  <div class="card" style="align-self:start"><h3>Cambiar PIN</h3><div class="campo"><label>PIN actual</label><input id="fA" type="password" inputmode="numeric"></div><div class="campo"><label>PIN nuevo (6 a 8 números)</label><input id="fN" type="password" inputmode="numeric" maxlength="8"></div>
   <button class="btn sec" onclick="guardarPerfil(this,{pinActual:val('fA'),pinNuevo:val('fN')})">Actualizar PIN</button></div></div>
+ <div style="max-width:900px;margin-top:16px"><button class="btn sec" style="width:100%;justify-content:center" onclick="cerrarSesion()">${ic('salir')} Cerrar sesión</button></div>
  <p class="sm mute" style="margin-top:14px;text-align:center">Versión de la app: ${APP_V} · <a href="#" onclick="buscarActualizacion(this);return false">Buscar actualización</a></p>`;
 }
 async function selfiePerfil(inp){if(!inp.files[0])return;S.selfie=await comprimir(inp.files[0],600,.75);$('#pfS').innerHTML=`<img class="av xg" src="${S.selfie}" alt="">`}

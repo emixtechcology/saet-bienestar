@@ -15,14 +15,14 @@ function detalle(id){
  ${a.descripcion?`<p style="margin:12px 0;padding:12px;background:var(--g50);border-radius:12px">${esc(a.descripcion)}</p>`:''}
  ${e?`<h3 class="serif" style="margin:16px 0 8px;font-size:16px">Evidencia</h3><div class="minis">${e.fotos.split(' | ').map(f=>`<img src="${esc(foto(f))}" alt="Evidencia" onclick="ampliar(this.src)">`).join('')}</div>
   <p style="margin:10px 0">${esc(e.comentario)}</p><p class="sm mute">Enviada ${esc(e.fecha)}${e.lat?` · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(e.lat+','+e.lng)}">Ver ubicación</a>`:''}${e.validadoPor?` · ${esc(e.validacion)} por ${esc(e.validadoPor)}`:''}</p>
-  ${e.nota?`<p class="sm" style="color:var(--bad);margin-top:6px">Nota: ${esc(e.nota)}</p>`:''}${jefe()?`<div id="panelV">${panelVerificacion(e)}</div>`:''}
+  ${e.nota?`<p class="sm" style="color:var(--bad);margin-top:6px">Nota: ${esc(e.nota)}</p>`:''}${jefe()&&!esIncap(a)?`<div id="panelV">${panelVerificacion(e)}</div>`:''}
 `:''}
  ${vis.length?`<h3 class="serif" style="margin:16px 0 8px;font-size:16px">Personas visitadas (${vis.length})</h3><div class="tabla"><table><tr><th>Persona visitada</th><th>Programa</th><th>Resultado</th></tr>${vis.map(v=>`<tr><td><b>${esc(v.nombre)}</b><br><span class="sm mute">${esc(v.localidad)}</span></td><td>${esc(v.programa)}</td><td>${esc(v.resultado)}</td></tr>`).join('')}</table></div>`:''}
  <div class="fila wrap" style="margin-top:18px">
   ${mio&&['Pendiente','Rechazada'].includes(a.estatus)?`<button class="btn" onclick="${esSup(a)?'formaSup':'formaEvidencia'}('${a.id}')">${ic('evidencias')}${esSup(a)?'Registrar visita':'Subir evidencia'}</button>`:''}
   ${e&&e.validacion==='Por validar'&&puedeValidarEv(e,a)?`<button class="btn ok" onclick="validar('${e.id}','Validada',this)">Validar</button><button class="btn bad" onclick="validar('${e.id}','Rechazada',this)">Rechazar</button>`:''}
-  ${jefe()&&e?`<button class="btn oro" onclick="verificarIA('${e.id}',this)">${ic('ia')}${e.ia?'Volver a revisar':'Revisar ahora'} con IA</button>`:''}
-  ${mando&&!e?`<button class="btn sec" onclick="$('#repro').classList.toggle('hide')">Reprogramar</button><button class="btn bad" onclick="eliminarAct('${a.id}',this)">${eq.length?'Eliminar…':'Eliminar'}</button>`:''}</div>
+  ${jefe()&&e&&!esIncap(a)?`<button class="btn oro" onclick="verificarIA('${e.id}',this)">${ic('ia')}${e.ia?'Volver a revisar':'Revisar ahora'} con IA</button>`:''}
+  ${esPermiso(a)?'<p class="sm mute" style="width:100%">Este permiso no lleva evidencia ni afecta el cumplimiento.</p>':''}${mando&&!e?`<button class="btn sec" onclick="$('#repro').classList.toggle('hide')">Reprogramar</button><button class="btn bad" onclick="eliminarAct('${a.id}',this)">${eq.length?'Eliminar…':'Eliminar'}</button>`:''}</div>
  <div id="repro" class="hide" style="margin-top:12px"><div class="campo"><label>Nueva fecha</label><input type="date" id="rF" value="${a.fecha}"></div><div class="campo"><label>Horario</label>${editorHorarios('rHor',bloquesDe(a))}</div>${eq.length?`<label class="fila sm" style="margin:0 0 12px;gap:8px"><input type="checkbox" id="rTodos" checked style="width:auto"> Aplicar a todo el equipo (${eq.length} personas)</label>`:''}<button class="btn" onclick="reprogramar('${a.id}')">Guardar cambios</button></div>`,600);
 }
 function reprogramar(id){const a=S.acts.find(x=>x.id===id),f=val('rF');if(!a||!f)return;let hs;try{hs=leerHorarios('rHor')}catch(e){return toast(e.message)}

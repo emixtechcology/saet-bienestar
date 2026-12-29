@@ -15,7 +15,7 @@ function vAgenda(){
   <select onchange="S.f.cargo=this.value;vAgenda()" aria-label="Cargo"><option value="">Todos los cargos</option>${cargos.map(([k,t])=>`<option value="${k}" ${f.cargo===k?'selected':''}>${t}</option>`).join('')}</select>
   <input placeholder="Buscar…" value="${esc(f.q||'')}" onchange="S.f.q=this.value;vAgenda()">
   ${S.user.rol!=='encargado'?`<select onchange="S.f.zona=this.value;vAgenda()"><option value="">Todas las zonas</option>${zonasVisibles().map(z=>`<option ${f.zona===z?'selected':''}>${esc(z)}</option>`).join('')}</select>`:''}
-  <select onchange="S.f.est=this.value;vAgenda()"><option value="">Todo estatus</option>${['Pendiente','Vencida','Con evidencia','Validada','Rechazada'].map(e=>`<option ${f.est===e?'selected':''}>${e}</option>`).join('')}</select>
+  <select onchange="S.f.est=this.value;vAgenda()"><option value="">Todo estatus</option>${['Pendiente','Vencida','Con evidencia','Validada','Rechazada','Permiso'].map(e=>`<option ${f.est===e?'selected':''}>${e}</option>`).join('')}</select>
   <button class="btn sec" onclick="ir('carga')">${ic('carga')}Carga masiva</button><button class="btn oro" onclick="planearIA()">${ic('ia')}Planear con IA</button><button class="btn" onclick="nuevaActividad()">${ic('mas')}Nueva actividad</button></div>
  ${vista==='cargo'?agendaPorCargo(sem,cargos):`<div class="semana">${dias7().map(d=>{const k=iso(d),l=agruparEquipo(sem.filter(a=>a.fecha===k)).sort((a,b)=>a.hora.localeCompare(b.hora)),ab=S.f.abierto===k;
   return`<div class="col ${k===hoy()?'hoy':''}"><header><span>${d.toLocaleDateString('es-MX',{weekday:'long'})}</span><b>${d.getDate()}</b></header>
@@ -27,7 +27,7 @@ function agendaPorCargo(sem,cargos){
  const dias=dias7().map(iso);
  const html=cargos.map(([k,t])=>{const l=sem.filter(a=>rolDe(a.asignadoA)===k);if(!l.length)return'';
   const per={};l.forEach(a=>(per[a.asignadoA]=per[a.asignadoA]||{nombre:a.asignadoNombre,zona:a.zona||a.region,acts:[]}).acts.push(a));
-  const ok=l.filter(hecha).length,ex=l.filter(a=>a.fecha<=hoy()).length,pc=ex?Math.round(l.filter(a=>a.fecha<=hoy()&&hecha(a)).length/ex*100):null;
+  const lc=l.filter(a=>!esPermiso(a)),ok=lc.filter(hecha).length,ex=lc.filter(a=>a.fecha<=hoy()).length,pc=ex?Math.round(lc.filter(a=>a.fecha<=hoy()&&hecha(a)).length/ex*100):null;
   return`<details class="card cargo-ag" ${S.agAbierto===k||cargos.length<3?'open':''} ontoggle="if(this.open)S.agAbierto='${k}'"><summary>${svgCarpeta}<div class="sp"><b>${t}</b><div class="sm mute">${Object.keys(per).length} personas · ${l.length} actividades · ${ok} con evidencia</div></div>${pc!=null?`<b class="serif" style="font-size:20px;color:var(--${pc>=80?'ok':pc>=50?'warn':'bad'})">${pc}%</b>`:''}</summary>
   <div class="tabla"><table class="tr ag-cargo"><tr><th>Persona</th>${dias.map(d=>`<th class="${d===hoy()?'hoy':''}">${new Date(d+'T12:00').toLocaleDateString('es-MX',{weekday:'short',day:'numeric'})}</th>`).join('')}</tr>
   ${Object.values(per).sort((a,b)=>(a.zona+a.nombre).localeCompare(b.zona+b.nombre)).map(p=>`<tr><td class="persona-c"><b>${esc(p.nombre)}</b><div class="sm mute">${esc(p.zona||'')}</div></td>${dias.map(d=>`<td class="${d===hoy()?'hoy':''}">${p.acts.filter(a=>a.fecha===d).sort((a,b)=>(a.hora||'').localeCompare(b.hora||'')).map(a=>`<button class="mini-act e-${cls(estado(a))}" onclick="detalle('${a.id}')" title="${esc(a.titulo)}">${horarioTxt(a)?`<small>${esc(bloquesDe(a)[0].inicio)}</small> `:''}${esc(a.titulo)}</button>`).join('')}</td>`).join('')}</tr>`).join('')}</table></div></details>`}).join('');
@@ -35,7 +35,7 @@ function agendaPorCargo(sem,cargos){
 }
 
 /* En la semana, una tarjeta por actividad en equipo ("Equipo de 7 personas") en lugar de una por persona */
-const PEOR=['Vencida','Rechazada','Pendiente','Con evidencia','Validada'];
+const PEOR=['Vencida','Rechazada','Pendiente','Con evidencia','Validada','Permiso'];
 function agruparEquipo(l){const g={};l.forEach(a=>{const k=a.grupo&&companeros(a).length?a.grupo+'|'+a.fecha:a.id;(g[k]=g[k]||[]).push(a)});
  return Object.values(g).map(x=>{if(x.length===1)return x[0];const peor=x.slice().sort((a,b)=>PEOR.indexOf(estado(a))-PEOR.indexOf(estado(b)))[0];return{...peor,n:x.length}})}
 function selector(){
@@ -50,7 +50,7 @@ const elegidos=()=>[...document.querySelectorAll('#selL input:checked')].map(i=>
 function nuevaActividad(){
  modal(`<h2>Nueva actividad</h2>
  <div class="campo"><label>Título *</label><input id="aT" placeholder="Ej. Visitas de seguimiento en Villa Aldama"></div>
- <div class="dos"><div class="campo"><label for="aTipo">Tipo de actividad</label>${selectConOtra('aTipo',TIPOS,'','¿Qué actividad es?','Ej. Entrega de tarjetas, recorrido con el delegado…')}</div><div class="campo"><label>Lugar</label><input id="aL"></div></div>
+ <div class="dos"><div class="campo"><label for="aTipo">Tipo de actividad</label>${selectConOtra('aTipo',TIPOS,'','¿Qué actividad es?','Ej. Entrega de tarjetas, recorrido con el delegado…')}<p class="sm mute hide" id="aTn" style="margin:6px 2px 0"></p></div><div class="campo"><label>Lugar</label><input id="aL"></div></div>
  <div class="dos"><div class="campo"><label>Fecha *</label><input id="aF" type="date" value="${hoy()}"></div><div class="campo"><label for="aR">Repetir</label><select id="aR"><option value="">Solo ese día</option><option value="lv">Hasta el viernes de esa semana</option><option value="semana">Hasta el domingo de esa semana</option></select></div></div>
  <div class="campo"><label>Horario <span class="mute">(inicio y fin; puedes agregar más de uno)</span></label>${editorHorarios('aHor')}</div>
  <div class="campo"><label>Indicaciones</label><textarea id="aD" rows="2"></textarea></div>
@@ -58,7 +58,10 @@ function nuevaActividad(){
  ${!esCampo()?`<div class="campo"><label for="aM">Si la asignas a varias personas, ¿cómo se entrega la evidencia?</label><select id="aM"><option value="">Cada participante sube su propia evidencia</option><option value="equipo">Una sola evidencia por todo el equipo</option></select>
   <p class="sm mute" style="margin:6px 2px 0">Con "una por equipo", la primera persona que suba la evidencia la entrega por todos, y al validarla o rechazarla aplica para todo el equipo.</p></div>`:''}
  <button class="btn" style="width:100%" onclick="try{const base={titulo:val('aT'),tipo:valOtra('aTipo','Escribe qué actividad es'),lugar:val('aL'),horarios:leerHorarios('aHor'),descripcion:val('aD')};if(!val('aF'))throw new Error('Falta la fecha');guardarActs(this,fechasRepetir(val('aF'),val('aR')).map(f=>({...base,fecha:f})))}catch(e){toast(e.message)}">Guardar actividad</button>`);
+ $('#aTipo').addEventListener('change',notaTipo);
 }
+function notaTipo(){const t=val('aTipo'),n=$('#aTn');if(!n)return;n.classList.toggle('hide',![TIPO_PERMISO,TIPO_INCAPACIDAD].includes(t));
+ n.textContent=t===TIPO_PERMISO?'No pide evidencia y no afecta el cumplimiento de la persona.':'Sí pide evidencia: la foto de la hoja de incapacidad. Si dura varios días, regístrala una sola vez, en el primer día, y anota las fechas en Indicaciones.'}
 function guardarActs(b,lista){ocupado(b,async()=>{
  if(lista.some(x=>!x.titulo||!x.fecha)) throw new Error('Falta el título o la fecha');
  const r=await api('guardarActividad',{actividades:lista,asignados:elegidos(),modo:($('#aM')||{}).value||''});

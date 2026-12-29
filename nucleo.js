@@ -20,6 +20,13 @@ const RANGO={admin:0,regional:1,subregional:2,enlacereg:2,monitor:2,encargado:3,
 const MANDOS_CAMPO=['subregional','enlacereg','monitor'],esCampo=()=>MANDOS_CAMPO.includes(S.user.rol);
 const PUESTOS={'':'Servidor de la Nación',Capturista:'Capturista del Programa',UBA:'Promotor UBA'};
 const rolTxt=p=>p&&p.rol==='servidor'?PUESTOS[p.puesto||'']||PUESTOS['']:ROL[p&&p.rol]||'';
+/* Tipos de actividad que se suman a los de config.js (así no hay que tocar ese archivo) */
+const TIPO_PERMISO='Permiso o vacaciones',TIPO_INCAPACIDAD='Incapacidad';
+['Visita de seguimiento',TIPO_PERMISO,TIPO_INCAPACIDAD].forEach(t=>{if(!TIPOS.includes(t)){const i=TIPOS.findIndex(x=>/^otr[ao]$/i.test(x));TIPOS.splice(i<0?TIPOS.length:i,0,t)}});
+const esPermiso=a=>a.estatus==='Permiso';                 // sin evidencia: no cuenta como pendiente ni vencida
+const esIncap=a=>!!a&&a.tipo===TIPO_INCAPACIDAD;
+/* Centro se divide en subregiones; para contar y agrupar municipios, todas son "Centro" */
+const munDe=z=>/^Centro\b/.test(String(z||''))?'Centro':String(z||'');
 const estado = a => a.estatus==='Pendiente'&&a.fecha<hoy()?'Vencida':a.estatus;
 const cls = s=>String(s).replace(/\s/g,'');
 const badge = s=>`<span class="badge b-${cls(s)}">${esc(s)}</span>`;
@@ -188,7 +195,7 @@ function menu(){
   m.push(['agenda','Agenda'],['evidencias','Evidencias'],['campo','Visitas de supervisión'],['personal','Personal']);
  } else { m.push(['tareas','Mis actividades']); if(MANDOS_CAMPO.includes(r)) m.push(['campo','Visitas de supervisión']); }
  if(r==='admin') m.push(['monitores','Mandos de campo']);
- if(['admin','regional','monitor','subregional'].includes(r)) m.push(['farmacias',['monitor','subregional'].includes(r)?'Farmacias':'Panel de farmacias']);
+ if(['admin','regional'].includes(r)||puedeFarmacia()) m.push(['farmacias',['monitor','subregional'].includes(r)?'Farmacias':'Panel de farmacias']);
  if(jefe()) m.push(['carga','Carga masiva'],['supervision','Supervisión'],['reportes','Reportes']);
  else if(MANDOS_CAMPO.includes(r)) m.push(['carga','Carga masiva']);
  m.push(['perfil','Mi perfil']);
@@ -203,7 +210,7 @@ function pintar(){
  $('#raiz').innerHTML=`<div id="app"><div id="velo" onclick="cajon(0)"></div>
  <aside class="side" id="side"><div class="marca"><img src="${LOGO}" alt=""><div><b>${NOMBRE}</b><span>${LEMA}</span></div></div>
   ${menu().map(([v,t])=>`<button class="nav ${S.vista===v?'on':''}" onclick="ir('${v}')">${ic(v)}${t}${pend[v]?`<span class="cnt">${pend[v]}</span>`:''}</button>`).join('')}
-  <div class="pie"><button class="nav" onclick="salir()">${ic('salir')}Salir</button></div></aside>
+  <div class="pie"><button class="nav" onclick="cerrarSesion()">${ic('salir')}Cerrar sesión</button></div></aside>
  <main class="main"><div class="top"><button id="btnMenu" onclick="cajon(1)" aria-label="Menú">${ic('menu')}</button><h1>${TITULOS[S.vista]}</h1><span id="colaInd" class="badge b-Pendiente ${miCola().length?'':'hide'}">${miCola().length} por enviar</span>
   <button class="yo" onclick="ir('perfil')">${avatar(S.user)}<div style="text-align:left"><b>${esc(S.user.nombre.split(' ').slice(0,2).join(' '))}</b><small>${ROL[S.user.rol]}${S.user.zona?' · '+esc(S.user.zona):S.user.region?' · '+esc(S.user.region):''}</small></div></button></div>
   <div id="vista"></div></main></div>`;

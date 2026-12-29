@@ -46,11 +46,13 @@ async function prepararFoto(file,origen){
 
 /* ── Presentación: estado, puntaje y lista de revisiones ── */
 const VERIF={Confiable:{c:'var(--ok)',b:'var(--okb)',i:'✓'},Revisar:{c:'var(--warn)',b:'var(--warnb)',i:'◆'},Sospechosa:{c:'var(--bad)',b:'var(--badb)',i:'▲'}};
-function verifBadge(e,conPuntaje){const v=VERIF[e.verificacion];if(!v)return`<span class="vb" style="--c:var(--mute);--b:var(--g50)">○ Sin verificar</span>`;
+const esDocMedico=e=>/^Documento de incapacidad/.test(e.ia||'');
+function verifBadge(e,conPuntaje){if(esDocMedico(e))return'<span class="vb" style="--c:var(--info);--b:var(--infob)">Incapacidad</span>';const v=VERIF[e.verificacion];if(!v)return`<span class="vb" style="--c:var(--mute);--b:var(--g50)">○ Sin verificar</span>`;
  return`<span class="vb" style="--c:${v.c};--b:${v.b}" title="Puntaje de confianza ${e.puntaje||'—'} de 100">${v.i} ${e.verificacion}${conPuntaje!==false&&e.puntaje!==''&&e.puntaje!=null?` · ${e.puntaje}`:''}</span>`}
 const alertasDe=e=>String(e.alertas||'').split(' | ').filter(Boolean).map(x=>{const i=x.indexOf(':');return{c:x.slice(0,i),t:x.slice(i+1)}});
 function primeraAlerta(e){const a=alertasDe(e);return a.length?a[0].t:''}
 function panelVerificacion(e){
+ if(esDocMedico(e))return'<p class="sm mute">Documento de incapacidad: revísalo tú directamente. No pasa por la verificación automática ni por la IA.</p>';
  const al=alertasDe(e),tiene=(...c)=>al.filter(x=>c.includes(x.c));let meta={};try{meta=JSON.parse(e.metadatos||'{}')}catch(x){}
  const fotos=meta.fotos||[],conCam=fotos.filter(f=>f.exifFecha||f.exifModelo).length;
  const fila=(ok,titulo,detalle,pend)=>`<li class="${pend?'pend':ok?'ok':'mal'}"><i aria-hidden="true">${pend?'…':ok?'✓':'!'}</i><div><b>${titulo}</b>${detalle?`<span>${esc(detalle)}</span>`:''}</div></li>`;

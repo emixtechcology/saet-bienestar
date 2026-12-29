@@ -17,7 +17,7 @@ function vSupervision(){
 function cargarSupervision(b,forzar){ocupado(b,async()=>{const R=S.sup;
  if(!R.desde||!R.hasta||R.desde>R.hasta) throw new Error('Revisa las fechas del periodo');
  const datos=await api('supervision',{desde:R.desde,hasta:R.hasta,...paramsAlcance(R.sel)},120000);if(S.sup!==R||!S.user)return;R.datos=datos;R.clave=JSON.stringify([S.user.id,R.desde,R.hasta,R.sel]);pintarSupervision()})}
-function filtraSup(p,f){return !f||(f==='sinEvidencia'?p.exigibles>0&&p.conEvidencia===0:f==='sospechosas'?p.evSospechosas>0:f==='rezago'?p.avance!=null&&p.avance<50:f==='sinActividad'?p.asignadas===0:f==='sinSupervisar'?p.rol==='servidor'&&!p.supervisado:true)}
+function filtraSup(p,f){return !f||(f==='sinEvidencia'?p.exigibles>0&&p.conEvidencia===0:f==='sospechosas'?p.evSospechosas>0:f==='rezago'?p.avance!=null&&p.avance<50:f==='sinActividad'?p.asignadas===0&&!p.permisos:f==='sinSupervisar'?p.rol==='servidor'&&!p.supervisado:true)}
 /* Niveles de vista según el rol y el alcance elegido */
 function nivelesSup(R){const u=S.user,t=tipoAlcance(R);return t==='estado'?[['region','Por región'],['zona','Por municipio'],['persona','Por persona']]:t==='region'?[['zona','Por municipio'],['persona','Por persona']]:[['persona','Por persona']]}
 function agruparSup(personas,clave){
@@ -72,7 +72,7 @@ function celdaSup(p){if(p.rol==='servidor')return p.supervisado?`${p.supervisado
 function tablaPersonasSup(l){
  return`<p class="sm mute" style="margin:0 0 8px 4px">${l.length} personas · toca una para ver su ficha completa: actividades, evidencias, supervisión y mapa.</p><div class="card tabla"><table class="tr sup"><tr><th>Persona</th><th>Zona</th><th>Asignadas</th><th style="min-width:170px">Avance</th><th>Evidencias<br><small>✓ ◆ ▲</small></th><th>Repetidas</th><th>Supervisión</th><th>Última evidencia</th></tr>
  ${l.map(p=>`<tr class="clic" title="Ver ficha completa" onclick="verFicha('${p.id}')"><td class="persona-c"><div class="fila">${avatar(p)}<div><b>${esc(p.nombre)}</b><div class="sm mute">${ROL[p.rol]||''}</div></div></div></td>
-  <td class="sm">${esc(p.zona||'—')}</td><td>${num(p.asignadas)}${p.vencidas?`<div class="sm" style="color:var(--bad)">${p.vencidas} vencidas</div>`:''}</td>
+  <td class="sm">${esc(p.zona||'—')}</td><td>${num(p.asignadas)}${p.vencidas?`<div class="sm" style="color:var(--bad)">${p.vencidas} vencidas</div>`:''}${p.permisos?`<div class="sm mute">${p.permisos} de permiso</div>`:''}${p.incapacidades?`<div class="sm mute">${p.incapacidades} de incapacidad</div>`:''}</td>
   <td>${p.asignadas?semaforoChip(p.avance)+`<div class="sm mute">${p.conEvidencia} de ${p.exigibles} exigibles</div>`:'<span class="sm mute">Sin actividades</span>'}</td>
   <td class="nowrap"><span class="vn ok">✓${p.evConfiables}</span> <span class="vn warn">◆${p.evRevisar}</span> <span class="vn bad">▲${p.evSospechosas}</span></td>
   <td>${p.duplicadas?`<b style="color:var(--bad)">${p.duplicadas}</b>`:'0'}</td><td class="sm">${celdaSup(p)}</td>
@@ -85,8 +85,8 @@ async function verFicha(id){
  catch(e){cerrar();toast(e.message)}
 }
 function pintarFicha(){
- const F=S.ficha,p=F.persona,hoyS=hoy(),acts=F.actividades.slice().sort((a,b)=>b.fecha.localeCompare(a.fecha));
- const exig=acts.filter(a=>!(a.estatus==='Pendiente'&&a.fecha>=hoyS)),con=acts.filter(a=>['Validada','Con evidencia'].includes(a.estatus)).length,av=exig.length?Math.round(con/exig.length*100):null;
+ const F=S.ficha,p=F.persona,hoyS=hoy(),acts=F.actividades.slice().sort((a,b)=>b.fecha.localeCompare(a.fecha)),perm=acts.filter(esPermiso).length,inc=acts.filter(esIncap).length;
+ const exig=acts.filter(a=>!esPermiso(a)&&!(a.estatus==='Pendiente'&&a.fecha>=hoyS)),con=acts.filter(a=>['Validada','Con evidencia'].includes(a.estatus)).length,av=exig.length?Math.round(con/exig.length*100):null;
  const ev=F.evidencias,n=k=>ev.filter(e=>e.verificacion===k).length,sup=F.supervisiones||[],esSN=p.rol==='servidor';
  const evDe=id=>ev.filter(e=>e.actividadId===id).pop(),puntos=fichaPuntos(F);
  const T=[['actividades',`Actividades (${acts.length})`],['evidencias',`Evidencias (${ev.length})`],['supervision',`${esSN?'Supervisado':'Visitas de supervisión'} (${sup.length})`],['mapa',`Mapa (${puntos.length})`]];
@@ -106,7 +106,7 @@ function pintarFicha(){
   <div class="redes" style="margin-top:6px">${p.telefono?`<a href="tel:${esc(p.telefono)}" title="Llamar">${ic('tel')}</a>`:''}${p.facebook?`<a target="_blank" rel="noopener" href="${esc(enlace(p.facebook,'https://facebook.com/'))}" title="Facebook">${ic('fb')}</a>`:''}${p.instagram?`<a target="_blank" rel="noopener" href="${esc(enlace(p.instagram,'https://instagram.com/'))}" title="Instagram">${ic('ig')}</a>`:''}<span class="sm mute" style="margin-left:6px">${periodoTxt(S.sup)}</span></div></div></div>
  <div class="tiles2 compactos">
   <div class="tile2" style="--c:${SEMAFORO(av).c}"><b>${pctTxt(av)}</b><span>Avance (${con} de ${exig.length})</span></div>
-  <div class="tile2"><b>${acts.length}</b><span>Asignadas</span></div>
+  <div class="tile2"><b>${acts.length-perm}</b><span>Asignadas</span></div>${perm?`<div class="tile2"><b>${perm}</b><span>Permisos o vacaciones</span></div>`:''}${inc?`<div class="tile2"><b>${inc}</b><span>Incapacidades</span></div>`:''}
   <div class="tile2" style="--c:var(--bad)"><b>${acts.filter(a=>estado(a)==='Vencida').length}</b><span>Vencidas</span></div>
   <div class="tile2" style="--c:var(--ok)"><b>${n('Confiable')}</b><span>Evid. confiables</span></div>
   <div class="tile2" style="--c:var(--bad)"><b>${n('Sospechosa')}</b><span>Evid. sospechosas</span></div>

@@ -22,6 +22,10 @@ function entrar(b){if(!DEMO&&!navigator.onLine)return toast('Para entrar la prim
 async function entrarDemo(rol){S.user=DB.personal.find(p=>p.rol===rol&&p.estatus==='Activo');iniciar('demo',await api('datos',rangoDe(lunes(new Date()))))}
 function guardarToken(t){S.token=t;try{localStorage.setItem('ceiba_t',t)}catch(e){}}
 function iniciar(token,d){guardarToken(token);S.sup=null;S.rep=null;S.ficha=null;S.avIni=null;S.semana=lunes(new Date());S.rango=rangoDe(S.semana);S.firma=d.firma||'';aplicar(d);S.vista='inicio';S.f={};pintar();procesarCola()}
+/* Botón "Cerrar sesión": pide confirmar; lo que falte por enviar no se borra, queda en el teléfono */
+function cerrarSesion(){const n=miCola().length;cajon(0);
+ modal(`<h2>¿Cerrar sesión?</h2><p>${n?`<b>Tienes ${n} ${n===1?'registro':'registros'} por enviar.</b> No se ${n===1?'borra':'borran'}: ${n===1?'queda guardado':'quedan guardados'} en este teléfono y se ${n===1?'envía':'envían'} cuando vuelvas a entrar con tu misma cuenta.`:'Para volver a entrar necesitarás internet, tu CURP y tu PIN.'}</p>
+ <div class="fila wrap" style="margin-top:16px"><button class="btn" onclick="salir()">Cerrar sesión</button><button class="btn sec" onclick="cerrar()">Cancelar</button></div>`,420)}
 function salir(){S.token=null;S.user=null;S.firma='';S.farm=null;try{localStorage.removeItem('ceiba_t');localStorage.removeItem('ceiba_c');localStorage.removeItem('saet_farm')}catch(e){}cerrar();pantallaAcceso()}
 
 async function formaRegistro(){
