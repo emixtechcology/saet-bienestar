@@ -472,3 +472,9 @@ button.tile2:hover{transform:translateY(-1px)}.tile2.on{outline:2px solid var(--
 /* Permisos y vacaciones; personas que no reportan farmacias */
 .b-Permiso{background:#EDE7F3;color:#5E4380}.chip.e-Permiso,.mini-act.e-Permiso{border-color:#8A6FB0}
 .farm-exentos{margin-top:14px;padding:12px 14px;background:var(--g50);border:1px solid var(--linea);border-radius:14px}.farm-exentos p{margin:2px 0 8px}.farm-exentos .fila{padding:6px 0;border-top:1px solid var(--linea)}
+
+/* Registro: equipo Bienestar o Salud */
+.equipos-reg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.equipos-reg button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:12px 14px;border:1.5px solid var(--linea);border-radius:14px;background:#fff;color:inherit;cursor:pointer;font:inherit}
+.equipos-reg button.on{border-color:var(--g700);background:var(--g50);box-shadow:0 0 0 1px var(--g700)}
+.equipos-reg b{color:var(--g800)}.equipos-reg small{color:var(--mute);font-size:11.5px;line-height:1.35}

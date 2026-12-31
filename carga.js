@@ -14,7 +14,7 @@ const normT=t=>String(t??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'
 /* Los jefes ya traen su personal en S.personal; los mandos de campo lo piden aparte (personalCarga) */
 const persC=()=>esCampo()?((S.cargaPers||{}).l||[]):S.personal;
 const alcTxt=()=>{const u=S.user;return u.rol==='admin'?'todo el estado':['encargado','subregional'].includes(u.rol)?u.zona:u.region};
-function zonasCarga(){const u=S.user;return S.zonas.filter(z=>u.rol==='admin'||(['regional','monitor','enlacereg'].includes(u.rol)&&z.region===u.region)||(['encargado','subregional'].includes(u.rol)&&z.zona===u.zona))}
+function zonasCarga(){const u=S.user;return S.zonas.filter(z=>u.rol==='admin'||(['regional','monitor','enlacereg'].includes(u.rol)&&z.region===u.region)||(['encargado','subregional'].includes(u.rol)&&zonaEn(u.zona,z.zona)))}
 function personasCarga(){const u=S.user,roles=Object.keys(RANGO).filter(k=>RANGO[k]>RANGO[u.rol]);   // solo cargos de rango menor
  return persC().filter(p=>p.id!==u.id&&roles.includes(p.rol)).sort((a,b)=>(a.zona+a.nombre).localeCompare(b.zona+b.nombre))}
 const etiquetaPersona=p=>`${p.nombre} — ${p.curp}`;

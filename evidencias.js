@@ -40,7 +40,7 @@ function htmlEvGeneral(){
  return`<div class="tiles2">${tile('','Evidencias',base.length,'var(--g700)')}${tile('Confiable','Confiables',n('Confiable'),'var(--ok)')}${tile('Revisar','Por revisar',n('Revisar'),'var(--warn)')}${tile('Sospechosa','Sospechosas',n('Sospechosa'),'var(--bad)')}${tile('Duplicada','Fotos repetidas',dup,'var(--bad)')}</div>
  <div class="filtros"><input placeholder="Buscar persona…" value="${esc(f.q||'')}" onchange="S.f.q=this.value;vEvidencias()">
   <select onchange="S.f.val=this.value;vEvidencias()"><option value="">Toda validación</option>${['Por validar','Validada','Rechazada'].map(e=>`<option ${f.val===e?'selected':''}>${e}</option>`).join('')}</select>
-  ${S.user.rol!=='encargado'?`<select onchange="S.f.zona=this.value;vEvidencias()"><option value="">Todas las zonas</option>${zonasVisibles().map(z=>`<option ${f.zona===z?'selected':''}>${esc(z)}</option>`).join('')}</select>`:''}
+  ${!soloZona()?`<select onchange="S.f.zona=this.value;vEvidencias()"><option value="">Todas las zonas</option>${zonasVisibles().map(z=>`<option ${f.zona===z?'selected':''}>${esc(z)}</option>`).join('')}</select>`:''}
   <select onchange="S.f.orden=this.value;vEvidencias()"><option value="">Más recientes</option><option value="riesgo" ${f.orden==='riesgo'?'selected':''}>Más sospechosas primero</option></select>
   <span class="sp"></span><span class="mute sm">${l.length} evidencias</span></div>
  <div class="grid tarjetas">${l.slice(0,90).map(e=>tarjetaEv(e)).join('')}</div>

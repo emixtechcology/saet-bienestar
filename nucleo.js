@@ -18,7 +18,13 @@ Object.assign(ROL,{regional:'Director(a) regional',subregional:'Subregional',enl
 /* Línea de mando: Administrador → Directores regionales → Subregionales (solo Centro), Enlaces regionales y Monitores → Enlaces municipales → Servidores de la Nación, Capturistas y Promotores UBA */
 const RANGO={admin:0,regional:1,subregional:2,enlacereg:2,monitor:2,encargado:3,servidor:4};
 const MANDOS_CAMPO=['subregional','enlacereg','monitor'],esCampo=()=>MANDOS_CAMPO.includes(S.user.rol);
-const PUESTOS={'':'Servidor de la Nación',Capturista:'Capturista del Programa',UBA:'Promotor UBA'};
+const PUESTOS={'':'Servidor de la Nación',Capturista:'Capturista del Programa',UBA:'Promotor UBA',CAR:'Promotor CAR',Salud:'Servidor de la Salud'};
+/* Dos equipos: Bienestar reporta a los enlaces; Salud reporta a monitores y subregionales */
+const esSaludP=p=>!!p&&p.rol==='servidor'&&p.puesto==='Salud';
+const mandaSalud=()=>['monitor','subregional'].includes(S.user.rol);
+/* Enlace municipal de "Centro": tiene todas las subregiones */
+const zonaEn=(uz,z)=>!!uz&&(z===uz||(uz==='Centro'&&/^Centro\s*·/.test(String(z||''))));
+const todoCentro=()=>S.user.rol==='encargado'&&S.user.zona==='Centro',soloZona=()=>S.user.rol==='encargado'&&!todoCentro();
 const rolTxt=p=>p&&p.rol==='servidor'?PUESTOS[p.puesto||'']||PUESTOS['']:ROL[p&&p.rol]||'';
 /* Tipos de actividad que se suman a los de config.js (así no hay que tocar ese archivo) */
 const TIPO_PERMISO='Permiso o vacaciones',TIPO_INCAPACIDAD='Incapacidad';
@@ -47,6 +53,7 @@ const P = {
  reportes:'<path d="M12 3v12m0 0l-4.500-4.500M12 15l4.500-4.500M4 19h16"/>',
  farmacias:'<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>',
  farmacia:'<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>',
+ salud:'<path d="M12 20.500s-8-4.800-8-11A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8 2.500c0 6.200-8 11-8 11z"/><path d="M12 10v5M9.500 12.500h5"/>',
  carga:'<path d="M12 16V4m0 0L7.500 8.500M12 4l4.500 4.500M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4"/>',
  supervision:'<circle cx="11" cy="11" r="6.500"/><path d="M20 20l-4.300-4.300M8.500 11l1.800 1.800 3.400-3.600"/>',
  ia:'<path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800zM19 16l.8 2.200L22 19l-2.200.8L19 22l-.8-2.200L16 19l2.200-.8z"/>',
@@ -193,7 +200,7 @@ function menu(){
  if(jefe()){
   if(r!=='admin'&&S.acts.some(a=>a.asignadoA===S.user.id)) m.push(['tareas','Mis actividades']);
   m.push(['agenda','Agenda'],['evidencias','Evidencias'],['campo','Visitas de supervisión'],['personal','Personal']);
- } else { m.push(['tareas','Mis actividades']); if(MANDOS_CAMPO.includes(r)) m.push(['campo','Visitas de supervisión']); }
+ } else { m.push(['tareas','Mis actividades']); if(MANDOS_CAMPO.includes(r)) m.push(['campo','Visitas de supervisión']); if(mandaSalud()) m.push(['salud','Mi equipo de Salud']); }
  if(r==='admin') m.push(['monitores','Mandos de campo']);
  if(['admin','regional'].includes(r)||puedeFarmacia()) m.push(['farmacias',['monitor','subregional'].includes(r)?'Farmacias':'Panel de farmacias']);
  if(jefe()) m.push(['carga','Carga masiva'],['supervision','Supervisión'],['reportes','Reportes']);
@@ -201,11 +208,12 @@ function menu(){
  m.push(['perfil','Mi perfil']);
  return m;
 }
-const TITULOS={inicio:'Inicio',agenda:'Agenda semanal',tareas:'Mis actividades',evidencias:'Evidencias',visitas:'Visitas',campo:'Visitas de supervisión',personal:'Personal',monitores:'Mandos de campo',reportes:'Reportes de avance',supervision:'Supervisión',carga:'Carga masiva de agenda',farmacias:'Visitas a farmacias',perfil:'Mi perfil'};
+const TITULOS={inicio:'Inicio',agenda:'Agenda semanal',tareas:'Mis actividades',evidencias:'Evidencias',visitas:'Visitas',campo:'Visitas de supervisión',personal:'Personal',monitores:'Mandos de campo',reportes:'Reportes de avance',supervision:'Supervisión',carga:'Carga masiva de agenda',farmacias:'Visitas a farmacias',salud:'Mi equipo de Salud',perfil:'Mi perfil'};
 function ir(v){S.vista=v;S.f={};pintar();window.scrollTo(0,0)}
 function pintar(){
  const pend={personal:S.personal.filter(p=>p.estatus==='Pendiente').length,evidencias:S.evs.filter(e=>e.validacion==='Por validar'&&puedeValidarEv(e,S.acts.find(a=>a.id===e.actividadId))).length,
   campo:S.acts.filter(a=>esSup(a)&&(()=>{const e=evidenciaDe(a);return e&&e.validacion==='Por validar'&&puedeValidarEv(e,a)})()).length,
+  salud:mandaSalud()?S.personal.filter(p=>p.estatus==='Pendiente').length+S.evs.filter(e=>e.validacion==='Por validar'&&puedeValidarEv(e,S.acts.find(a=>a.id===e.actividadId))).length:0,
   tareas:S.acts.filter(a=>a.asignadoA===S.user.id&&['Pendiente','Rechazada'].includes(a.estatus)).length};
  $('#raiz').innerHTML=`<div id="app"><div id="velo" onclick="cajon(0)"></div>
  <aside class="side" id="side"><div class="marca"><img src="${LOGO}" alt=""><div><b>${NOMBRE}</b><span>${LEMA}</span></div></div>
@@ -214,7 +222,7 @@ function pintar(){
  <main class="main"><div class="top"><button id="btnMenu" onclick="cajon(1)" aria-label="Menú">${ic('menu')}</button><h1>${TITULOS[S.vista]}</h1><span id="colaInd" class="badge b-Pendiente ${miCola().length?'':'hide'}">${miCola().length} por enviar</span>
   <button class="yo" onclick="ir('perfil')">${avatar(S.user)}<div style="text-align:left"><b>${esc(S.user.nombre.split(' ').slice(0,2).join(' '))}</b><small>${ROL[S.user.rol]}${S.user.zona?' · '+esc(S.user.zona):S.user.region?' · '+esc(S.user.region):''}</small></div></button></div>
   <div id="vista"></div></main></div>`;
- ({inicio:vInicio,agenda:vAgenda,tareas:vTareas,evidencias:vEvidencias,visitas:vVisitas,campo:vCampo,personal:vPersonal,monitores:vMonitores,reportes:vReportes,supervision:vSupervision,carga:vCarga,farmacias:vFarmacias,perfil:vPerfil})[S.vista]();
+ ({inicio:vInicio,agenda:vAgenda,tareas:vTareas,evidencias:vEvidencias,visitas:vVisitas,campo:vCampo,personal:vPersonal,monitores:vMonitores,reportes:vReportes,supervision:vSupervision,carga:vCarga,farmacias:vFarmacias,salud:vSalud,perfil:vPerfil})[S.vista]();
 }
 function cajon(a){$('#side').classList.toggle('abierto',!!a);$('#velo').classList.toggle('abierto',!!a)}
 const dias7=()=>[0,1,2,3,4,5,6].map(i=>mas(S.semana,i));

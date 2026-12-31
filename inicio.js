@@ -2,11 +2,11 @@
    Lo usa: todos */
 
 function vInicio(){
- const u=S.user,semT=deSemana(),sem=semT.filter(a=>!esPermiso(a)),ok=sem.filter(hecha).length,exig=sem.filter(a=>!(a.estatus==='Pendiente'&&a.fecha>=hoy())).length,pct=exig?Math.round(ok/exig*100):0;
+ const u=S.user,semT=deSemana().filter(a=>!esCampo()||a.asignadoA===S.user.id),sem=semT.filter(a=>!esPermiso(a)),ok=sem.filter(hecha).length,exig=sem.filter(a=>!(a.estatus==='Pendiente'&&a.fecha>=hoy())).length,pct=exig?Math.round(ok/exig*100):0;
  const supSem=sem.filter(a=>esSup(a)&&hecha(a)).length;
  const h=new Date().getHours(),sal=h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches';
  const pendientes=sem.filter(a=>!hecha(a)).length;
- const clave=u.rol==='admin'?(S.avIni||'region'):u.rol==='regional'?'zona':'asignadoNombre',grupos={};
+ const clave=u.rol==='admin'?(S.avIni||'region'):u.rol==='regional'||todoCentro()?'zona':'asignadoNombre',grupos={};
  sem.forEach(a=>{const g=grupos[a[clave]||'Monitores']=grupos[a[clave]||'Monitores']||{t:0,ok:0,ex:0};g.t++;if(hecha(a))g.ok++;if(!(a.estatus==='Pendiente'&&a.fecha>=hoy()))g.ex++});
  const deHoy=semT.filter(a=>a.fecha===hoy()).sort((a,b)=>a.hora.localeCompare(b.hora));
  const porValidar=S.evs.filter(e=>e.validacion==='Por validar').slice(0,4),porAprobar=S.personal.filter(p=>p.estatus==='Pendiente').slice(0,4);

@@ -21,7 +21,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)return;revi
    Cada vez que se sube una versión nueva a GitHub, version.json cambia. La app lo revisa al abrir,
    al volver a la pantalla y cada pocos minutos; si hay versión nueva se actualiza sola
    (sin perder lo que esté pendiente de enviar, que vive en el teléfono). */
-const APP_V='24';
+const APP_V='25';
 async function revisarVersion(){
  if(DEMO||location.protocol==='file:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).version||'');

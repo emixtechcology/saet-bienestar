@@ -14,7 +14,7 @@ function vAgenda(){
  <div class="filtros">
   <select onchange="S.f.cargo=this.value;vAgenda()" aria-label="Cargo"><option value="">Todos los cargos</option>${cargos.map(([k,t])=>`<option value="${k}" ${f.cargo===k?'selected':''}>${t}</option>`).join('')}</select>
   <input placeholder="Buscar…" value="${esc(f.q||'')}" onchange="S.f.q=this.value;vAgenda()">
-  ${S.user.rol!=='encargado'?`<select onchange="S.f.zona=this.value;vAgenda()"><option value="">Todas las zonas</option>${zonasVisibles().map(z=>`<option ${f.zona===z?'selected':''}>${esc(z)}</option>`).join('')}</select>`:''}
+  ${!soloZona()?`<select onchange="S.f.zona=this.value;vAgenda()"><option value="">Todas las zonas</option>${zonasVisibles().map(z=>`<option ${f.zona===z?'selected':''}>${esc(z)}</option>`).join('')}</select>`:''}
   <select onchange="S.f.est=this.value;vAgenda()"><option value="">Todo estatus</option>${['Pendiente','Vencida','Con evidencia','Validada','Rechazada','Permiso'].map(e=>`<option ${f.est===e?'selected':''}>${e}</option>`).join('')}</select>
   <button class="btn sec" onclick="ir('carga')">${ic('carga')}Carga masiva</button><button class="btn oro" onclick="planearIA()">${ic('ia')}Planear con IA</button><button class="btn" onclick="nuevaActividad()">${ic('mas')}Nueva actividad</button></div>
  ${vista==='cargo'?agendaPorCargo(sem,cargos):`<div class="semana">${dias7().map(d=>{const k=iso(d),l=agruparEquipo(sem.filter(a=>a.fecha===k)).sort((a,b)=>a.hora.localeCompare(b.hora)),ab=S.f.abierto===k;
@@ -40,10 +40,10 @@ function agruparEquipo(l){const g={};l.forEach(a=>{const k=a.grupo&&companeros(a
  return Object.values(g).map(x=>{if(x.length===1)return x[0];const peor=x.slice().sort((a,b)=>PEOR.indexOf(estado(a))-PEOR.indexOf(estado(b)))[0];return{...peor,n:x.length}})}
 function selector(){
  const u=S.user,gente=S.personal.filter(p=>p.estatus==='Activo'&&p.id!==u.id&&RANGO[p.rol]>RANGO[u.rol]);
- if(esCampo()) return '<p class="sm mute">La actividad se registra a tu nombre.</p>';
+ if(esCampo()&&!gente.length) return '<p class="sm mute">La actividad se registra a tu nombre.</p>';
  return `<label>Asignar a *</label><div class="fila" style="margin-bottom:8px"><input id="selQ" placeholder="Buscar persona o zona…" oninput="filtrarSel()">
   <button class="btn sec ch" onclick="document.querySelectorAll('#selL label:not(.hide) input').forEach(i=>i.checked=true)">Todos</button></div>
-  <div class="lista" id="selL"><label data-t="yo ${esc(u.nombre.toLowerCase())}" class="yo"><input type="checkbox" value="${u.id}">${avatar(u)}<span class="sp"><b>Yo también participo</b><br><small class="mute">${esc(u.nombre)} · ${ROL[u.rol]}</small></span></label>${gente.sort((a,b)=>(a.zona+a.nombre).localeCompare(b.zona+b.nombre)).map(p=>`<label data-t="${esc((p.nombre+' '+p.zona+' '+p.region+' '+ROL[p.rol]).toLowerCase())}"><input type="checkbox" value="${p.id}">${avatar(p)}<span class="sp">${esc(p.nombre)}<br><small class="mute">${ROL[p.rol]} · ${esc(p.zona||p.region||'')}</small></span></label>`).join('')||'<div class="vacio">Aún no hay personal activo.</div>'}</div>`;
+  <div class="lista" id="selL"><label data-t="yo ${esc(u.nombre.toLowerCase())}" class="yo"><input type="checkbox" value="${u.id}" ${esCampo()&&S.vista!=='salud'?'checked':''}>${avatar(u)}<span class="sp"><b>Yo también participo</b><br><small class="mute">${esc(u.nombre)} · ${ROL[u.rol]}</small></span></label>${gente.sort((a,b)=>(a.zona+a.nombre).localeCompare(b.zona+b.nombre)).map(p=>`<label data-t="${esc((p.nombre+' '+p.zona+' '+p.region+' '+ROL[p.rol]).toLowerCase())}"><input type="checkbox" value="${p.id}">${avatar(p)}<span class="sp">${esc(p.nombre)}<br><small class="mute">${rolTxt(p)} · ${esc(p.zona||p.region||'')}</small></span></label>`).join('')||'<div class="vacio">Aún no hay personal activo.</div>'}</div>`;
 }
 function filtrarSel(){const q=val('selQ').toLowerCase();document.querySelectorAll('#selL label').forEach(l=>l.classList.toggle('hide',!l.dataset.t.includes(q)))}
 const elegidos=()=>[...document.querySelectorAll('#selL input:checked')].map(i=>i.value);
@@ -55,7 +55,7 @@ function nuevaActividad(){
  <div class="campo"><label>Horario <span class="mute">(inicio y fin; puedes agregar más de uno)</span></label>${editorHorarios('aHor')}</div>
  <div class="campo"><label>Indicaciones</label><textarea id="aD" rows="2"></textarea></div>
  <div class="campo">${selector()}</div>
- ${!esCampo()?`<div class="campo"><label for="aM">Si la asignas a varias personas, ¿cómo se entrega la evidencia?</label><select id="aM"><option value="">Cada participante sube su propia evidencia</option><option value="equipo">Una sola evidencia por todo el equipo</option></select>
+ ${!esCampo()||S.personal.some(esSaludP)?`<div class="campo"><label for="aM">Si la asignas a varias personas, ¿cómo se entrega la evidencia?</label><select id="aM"><option value="">Cada participante sube su propia evidencia</option><option value="equipo">Una sola evidencia por todo el equipo</option></select>
   <p class="sm mute" style="margin:6px 2px 0">Con "una por equipo", la primera persona que suba la evidencia la entrega por todos, y al validarla o rechazarla aplica para todo el equipo.</p></div>`:''}
  <button class="btn" style="width:100%" onclick="try{const base={titulo:val('aT'),tipo:valOtra('aTipo','Escribe qué actividad es'),lugar:val('aL'),horarios:leerHorarios('aHor'),descripcion:val('aD')};if(!val('aF'))throw new Error('Falta la fecha');guardarActs(this,fechasRepetir(val('aF'),val('aR')).map(f=>({...base,fecha:f})))}catch(e){toast(e.message)}">Guardar actividad</button>`);
  $('#aTipo').addEventListener('change',notaTipo);

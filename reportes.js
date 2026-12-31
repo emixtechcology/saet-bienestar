@@ -14,13 +14,13 @@ function bloquePeriodo(R,redibujar){
  ${R.per==='otro'?`<div class="pf-rango"><input type="date" value="${R.desde}" aria-label="Desde" onchange="S.${redibujar==='vSupervision'?'sup':'rep'}.desde=this.value"><span>al</span><input type="date" value="${R.hasta}" aria-label="Hasta" onchange="S.${redibujar==='vSupervision'?'sup':'rep'}.hasta=this.value"></div>`
   :`<div class="pf-texto">${ic('agenda')} ${periodoTxt(R)}</div>`}</div>`}
 function selectorAlcance(R,onchange){
- const u=S.user,zonas=S.zonas.filter(z=>u.rol==='admin'||(u.rol==='regional'&&z.region===u.region)),regiones=[...new Set(zonas.map(z=>z.region))];
+ const u=S.user,zonas=S.zonas.filter(z=>u.rol==='admin'||(u.rol==='regional'&&z.region===u.region)||(todoCentro()&&zonaEn(u.zona,z.zona))),regiones=[...new Set(zonas.map(z=>z.region))];
  const opt=(v,t)=>`<option value="${esc(v)}" ${R.sel===v?'selected':''}>${esc(t)}</option>`;
- if(u.rol==='encargado') return`<div class="fijo">${ic('visitas')} ${esc(u.zona)}</div>`;
+ if(soloZona()) return`<div class="fijo">${ic('visitas')} ${esc(u.zona)}</div>`;
  return`<select onchange="${onchange}">${u.rol==='admin'?opt('','Todo el estado')+regiones.map(r=>`<optgroup label="${esc(r)}">${opt('r:'+r,'Toda la '+r)}${zonas.filter(z=>z.region===r).map(z=>opt('z:'+z.zona,z.zona)).join('')}</optgroup>`).join('')
-  :opt('','Toda mi región ('+u.region+')')+zonas.map(z=>opt('z:'+z.zona,z.zona)).join('')}</select>`}
+  :opt('',todoCentro()?'Todo Centro':'Toda mi región ('+u.region+')')+zonas.map(z=>opt('z:'+z.zona,z.zona)).join('')}</select>`}
 const paramsAlcance=sel=>({region:String(sel||'').startsWith('r:')?sel.slice(2):'',zona:String(sel||'').startsWith('z:')?sel.slice(2):''});
-function tipoAlcance(R){const u=S.user;return u.rol==='encargado'||R.sel.startsWith('z:')?'zona':(u.rol==='regional'||R.sel.startsWith('r:'))?'region':'estado'}
+function tipoAlcance(R){const u=S.user;return soloZona()||R.sel.startsWith('z:')?'zona':(['regional','encargado'].includes(u.rol)||R.sel.startsWith('r:'))?'region':'estado'}
 function vReportes(){
  const u=S.user,R=S.rep=S.rep||{per:'semana',sel:'',paquete:false,datos:null,ia:''};rangoPeriodo(R);const t=tipoAlcance(R);
  $('#vista').innerHTML=`<div class="card panel-filtros no-print">

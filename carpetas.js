@@ -7,7 +7,7 @@
    (y en Google Drive sus fotos se mueven a esa misma carpeta). */
 
 const ORDEN_REG=['Región Centro','Región Cárdenas','Región Nacajuca','Región Teapa','Región Macuspana','Región Tenosique'];
-const CARGOS_EV=[['regional','Directores regionales'],['subregional','Subregionales'],['enlacereg','Enlaces regionales'],['monitor','Monitores'],['encargado','Enlaces municipales'],['servidor','Servidores, capturistas y UBA']];
+const CARGOS_EV=[['regional','Directores regionales'],['subregional','Subregionales'],['enlacereg','Enlaces regionales'],['monitor','Monitores'],['encargado','Enlaces municipales'],['servidor','Servidores de Bienestar y Salud']];
 const SIN_ZONA='Mandos de la región';
 function infoEv(e){const a=S.acts.find(x=>x.id===e.actividadId)||{},p=S.personal.find(x=>x.id===e.usuarioId)||(e.usuarioId===S.user.id?S.user:{});
  return{a,rol:p.rol||'servidor',region:e.region||p.region||'Sin región',zona:e.zona||'',fecha:(a.fecha||String(e.fecha).slice(0,10)),titulo:a.titulo||'Actividad'}}
@@ -19,7 +19,7 @@ function vEvidencias(){
  const cab=`<div class="filtros">${navSemana()}<span class="sp"></span><div class="seg">${[['territorio','Por territorio'],['cargo','Por cargo'],['general','General']].map(([k,t])=>`<button class="${modo===k?'on':''}" onclick="S.evModo='${k}';S.evRuta=[];vEvidencias()">${k==='general'?'':ic('carpeta')}${t}</button>`).join('')}</div></div>`;
  if(modo==='general'){$('#vista').innerHTML=cab+htmlEvGeneral();return}
  const evs=S.evs.map(e=>({e,...infoEv(e)}));
- const u=S.user,base=modo==='territorio'?(u.rol==='encargado'?[u.region,u.zona]:u.rol==='regional'?[u.region]:[]):(u.rol==='regional'?[]:[]);
+ const u=S.user,base=modo==='territorio'?(soloZona()?[u.region,u.zona]:['regional','encargado'].includes(u.rol)?[u.region]:[]):(u.rol==='regional'?[]:[]);
  const ruta=[...(modo==='territorio'?base:[]),...R];
  // filtrar por la ruta
  let l=evs;const niveles=modo==='territorio'?['region','zona']:['rol','region'];

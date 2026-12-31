@@ -3,7 +3,7 @@
 
 function detalle(id){
  const a=S.acts.find(x=>x.id===id);if(!a)return;
- const e=evidenciaDe(a),eq=companeros(a),vis=[],mio=a.asignadoA===S.user.id,mando=jefe()||a.creadoPor===S.user.id;
+ const e=evidenciaDe(a),eq=companeros(a),vis=[],mio=a.asignadoA===S.user.id,mando=jefe()||a.creadoPor===S.user.id||(mandaSalud()&&!mio&&esSaludP(persona(a.asignadoA)));
  modal(`<h2>${esc(a.titulo)}</h2><div class="fila wrap" style="margin-bottom:12px">${badge(estado(a))}<span class="badge">${esc(a.tipo)}</span></div>
  <div class="meta">${ic('agenda')}${fechaTxt(a.fecha)}${horarioTxt(a)?' · '+esc(horarioTxt(a)):''}</div>
  <div class="meta">${ic('visitas')}${esc(a.lugar||'Sin lugar')} · ${esc(a.zona||a.region||'')}</div>
@@ -15,7 +15,7 @@ function detalle(id){
  ${a.descripcion?`<p style="margin:12px 0;padding:12px;background:var(--g50);border-radius:12px">${esc(a.descripcion)}</p>`:''}
  ${e?`<h3 class="serif" style="margin:16px 0 8px;font-size:16px">Evidencia</h3><div class="minis">${e.fotos.split(' | ').map(f=>`<img src="${esc(foto(f))}" alt="Evidencia" onclick="ampliar(this.src)">`).join('')}</div>
   <p style="margin:10px 0">${esc(e.comentario)}</p><p class="sm mute">Enviada ${esc(e.fecha)}${e.lat?` · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(e.lat+','+e.lng)}">Ver ubicación</a>`:''}${e.validadoPor?` · ${esc(e.validacion)} por ${esc(e.validadoPor)}`:''}</p>
-  ${e.nota?`<p class="sm" style="color:var(--bad);margin-top:6px">Nota: ${esc(e.nota)}</p>`:''}${jefe()&&!esIncap(a)?`<div id="panelV">${panelVerificacion(e)}</div>`:''}
+  ${e.nota?`<p class="sm" style="color:var(--bad);margin-top:6px">Nota: ${esc(e.nota)}</p>`:''}${(jefe()||mandaSalud())&&!mio&&!esIncap(a)?`<div id="panelV">${panelVerificacion(e)}</div>`:''}
 `:''}
  ${vis.length?`<h3 class="serif" style="margin:16px 0 8px;font-size:16px">Personas visitadas (${vis.length})</h3><div class="tabla"><table><tr><th>Persona visitada</th><th>Programa</th><th>Resultado</th></tr>${vis.map(v=>`<tr><td><b>${esc(v.nombre)}</b><br><span class="sm mute">${esc(v.localidad)}</span></td><td>${esc(v.programa)}</td><td>${esc(v.resultado)}</td></tr>`).join('')}</table></div>`:''}
  <div class="fila wrap" style="margin-top:18px">

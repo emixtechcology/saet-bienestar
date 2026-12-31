@@ -14,7 +14,7 @@ const objetivoDe=a=>{try{return JSON.parse(a&&a.objetivo||'{}')}catch(e){return{
 const detalleDe=e=>{try{return JSON.parse(e&&e.detalle||'{}')}catch(x){return{}}};
 const normCal=c=>c==='Bien'?'ok':c==='Regular'?'warn':'bad';
 /* Quién valida: nadie su propia evidencia; las visitas de supervisión, el regional (a enlaces y monitores) o el administrador */
-function puedeValidarEv(e,a){if(!e||!jefe()||e.usuarioId===S.user.id)return false;const du=S.personal.find(p=>p.id===e.usuarioId);if(du&&RANGO[S.user.rol]>=RANGO[du.rol])return false;if(!esSup(a))return true;
+function puedeValidarEv(e,a){if(!e||!(jefe()||mandaSalud())||e.usuarioId===S.user.id)return false;const du=S.personal.find(p=>p.id===e.usuarioId);if(du&&RANGO[S.user.rol]>=RANGO[du.rol])return false;if(!esSup(a))return true;
  if(S.user.rol==='admin')return true;const sup=S.personal.find(p=>p.id===a.asignadoA);return S.user.rol==='regional'&&!!sup&&sup.rol!=='regional'}
 
 function vCampo(){
