@@ -156,8 +156,8 @@ function panelFarmacias(){
  S.farmVis=l;
  const regs=[...new Set(S.zonas.map(z=>z.region))].sort(),zonasAlc=S.zonas.filter(z=>(adm||z.region===u.region)&&(!f.reg||z.region===f.reg));
  const munsAlc=[...new Map(zonasAlc.map(z=>[munDe(z.zona),{zona:munDe(z.zona),region:z.region}])).values()].sort((a,b)=>a.zona.localeCompare(b.zona));   // 17 municipios: Centro cuenta como uno
- const exentos=S.personal.filter(p=>REPORTAN_FARM.includes(p.rol)&&p.estatus==='Activo'&&p.sinFarmacia==='Sí'&&(adm||p.region===u.region));
- const monsAlc=S.personal.filter(p=>REPORTAN_FARM.includes(p.rol)&&p.estatus==='Activo'&&p.sinFarmacia!=='Sí'&&(adm||p.region===u.region)&&(!f.reg||p.region===f.reg));
+ const exentos=S.personal.filter(p=>REPORTAN_FARM.some(r=>tieneCargo(p,r))&&p.estatus==='Activo'&&p.sinFarmacia==='Sí'&&(adm||p.region===u.region));
+ const monsAlc=S.personal.filter(p=>REPORTAN_FARM.some(r=>tieneCargo(p,r))&&p.estatus==='Activo'&&p.sinFarmacia!=='Sí'&&(adm||p.region===u.region)&&(!f.reg||p.region===f.reg));
  const tabs=[['panel','Panel'],['mapa','Mapa'],['directorio','Directorio de farmacias'],['visitas','Visitas']];
  $('#vista').innerHTML=`${avisoFarm()}<div class="card panel-filtros"><div class="pf-cab"><div><h3>${ic('farmacia')} Farmacias · ${adm?'Todo el estado':esc(u.region)}</h3><p class="sm mute">Visitas que reportan los monitores: ubicación, encargado de tienda, fotos y cobertura por municipio.</p></div>
   <button class="btn sec" onclick="excelPanelFarm()">${ic('reportes')} Descargar Excel</button></div>
@@ -232,7 +232,7 @@ async function mapaFarmacias(l){await cargarLeaflet();const el=$('#mapaFarm');if
 /* Excel del panel: visitas, directorio y monitores */
 function excelPanelFarm(){const l=filtrarFarm();if(!l.length)return toast('No hay visitas para descargar');
  const u=S.user,adm=u.rol==='admin',f=S.f,ult={};l.forEach(x=>{if(!ult[x.monitorId]||x.fecha>ult[x.monitorId].fecha)ult[x.monitorId]=x});
- const mons=S.personal.filter(p=>REPORTAN_FARM.includes(p.rol)&&p.estatus==='Activo'&&p.sinFarmacia!=='Sí'&&(adm||p.region===u.region)&&(!f.reg||p.region===f.reg));
+ const mons=S.personal.filter(p=>REPORTAN_FARM.some(r=>tieneCargo(p,r))&&p.estatus==='Activo'&&p.sinFarmacia!=='Sí'&&(adm||p.region===u.region)&&(!f.reg||p.region===f.reg));
  const hojas={
   'Visitas':l.map(x=>({'Fecha':x.fecha,'Región':x.region,'Municipio':munDe(x.municipio),'Subregión':subDe(x.municipio),'Farmacia':x.farmacia,'Dirección':x.direccion,'Latitud':x.lat,'Longitud':x.lng,'Mapa':ligaMapa(x),'Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Foto reunión':x.fotoReunion,'Foto fachada':x.fotoFachada,'Observaciones':x.observaciones,'Reportó':x.monitorNombre})),
   'Directorio':directorioFarm(l).map(g=>{const x=g.u;return{'Farmacia':x.farmacia,'Región':x.region,'Municipio':munDe(x.municipio),'Subregión':subDe(x.municipio),'Dirección':x.direccion,'Mapa':ligaMapa(x),'Horario de atención':x.horario,'Encargado de tienda':x.encargado,'Teléfono':x.telefono,'Visitas':g.visitas.length,'Última visita':x.fecha,'Monitores':[...g.monitores].join(', ')}}),

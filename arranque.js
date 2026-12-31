@@ -5,6 +5,7 @@
  if(DEMO){sembrarDemo();return pantallaAcceso()}
  let t=null,c=null;try{t=localStorage.getItem('ceiba_t');c=JSON.parse(localStorage.getItem('ceiba_c'))}catch(e){}
  if(!t) return pantallaAcceso();
+ try{S.cargo=localStorage.getItem('saet_cargo')||''}catch(e){}
  S.token=t;S.semana=lunes(new Date());S.rango=rangoDe(S.semana);
  if(c&&c.d&&c.d.usuario){S.rango=c.r||S.rango;S.firma=c.f||'';aplicar(c.d);pintar();procesarCola();sync();return}   // abre al instante con la copia local y actualiza detrás
  const intentar=async()=>{
@@ -21,7 +22,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)return;revi
    Cada vez que se sube una versión nueva a GitHub, version.json cambia. La app lo revisa al abrir,
    al volver a la pantalla y cada pocos minutos; si hay versión nueva se actualiza sola
    (sin perder lo que esté pendiente de enviar, que vive en el teléfono). */
-const APP_V='25';
+const APP_V='26';
 async function revisarVersion(){
  if(DEMO||location.protocol==='file:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).version||'');

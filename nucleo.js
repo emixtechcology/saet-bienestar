@@ -22,6 +22,12 @@ const PUESTOS={'':'Servidor de la Nación',Capturista:'Capturista del Programa',
 /* Dos equipos: Bienestar reporta a los enlaces; Salud reporta a monitores y subregionales */
 const esSaludP=p=>!!p&&p.rol==='servidor'&&p.puesto==='Salud';
 const mandaSalud=()=>['monitor','subregional'].includes(S.user.rol);
+/* Personas con dos o más cargos: el principal y los adicionales. S.cargo es con el que se está trabajando */
+const claveCargo=c=>[c.rol,c.region||'',c.zona||''].join('|');
+function cargosDe(p){const b=p.principal||p,l=[{rol:b.rol,region:b.region||'',zona:b.zona||''}];try{if(p.cargos)JSON.parse(p.cargos).forEach(c=>l.push({rol:c.rol,region:c.region||'',zona:c.zona||''}))}catch(e){}return l}
+const tieneCargo=(p,r)=>cargosDe(p).some(c=>c.rol===r);
+const txtCargo=c=>ROL[c.rol]+(c.zona||c.region?' · '+(c.zona||c.region):'');
+const conCargo=(p,k)=>{const l=cargosDe(p);return{...p,...(l.find(c=>claveCargo(c)===k)||l[0]),principal:l[0]}};
 /* Enlace municipal de "Centro": tiene todas las subregiones */
 const zonaEn=(uz,z)=>!!uz&&(z===uz||(uz==='Centro'&&/^Centro\s*·/.test(String(z||''))));
 const todoCentro=()=>S.user.rol==='encargado'&&S.user.zona==='Centro',soloZona=()=>S.user.rol==='encargado'&&!todoCentro();
@@ -53,6 +59,7 @@ const P = {
  reportes:'<path d="M12 3v12m0 0l-4.500-4.500M12 15l4.500-4.500M4 19h16"/>',
  farmacias:'<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>',
  farmacia:'<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>',
+ codigos:'<circle cx="8" cy="15" r="4.500"/><path d="M11.300 11.700L20 3M16.500 6.500l3 3M14 9l2 2"/>',
  salud:'<path d="M12 20.500s-8-4.800-8-11A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8 2.500c0 6.200-8 11-8 11z"/><path d="M12 10v5M9.500 12.500h5"/>',
  carga:'<path d="M12 16V4m0 0L7.500 8.500M12 4l4.500 4.500M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4"/>',
  supervision:'<circle cx="11" cy="11" r="6.500"/><path d="M20 20l-4.300-4.300M8.500 11l1.800 1.800 3.400-3.600"/>',
@@ -103,12 +110,12 @@ function comprimir(file,max=1280,q=.72){return new Promise((ok,no)=>{const img=n
    el servidor devuelve la respuesta de la primera y no guarda nada doble. */
 const ESPERAS=[1500,3000,6000,10000,15000];let avisoDemanda=0;
 const dormir=ms=>new Promise(r=>setTimeout(r,ms));
-async function api(accion,datos={},ms=45000,rid){
+async function api(accion,datos={},ms=45000,rid,cargo=S.cargo||''){
  if(DEMO) return demoApi(accion,datos);
  rid=rid||('R'+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
  for(let intento=0;;intento++){
   let j=null,falla='';const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms);
-  try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({accion,token:S.token,datos,rid}),signal:ctl.signal});
+  try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({accion,token:S.token,datos,rid,cargo}),signal:ctl.signal});
    const tx=await r.text();try{j=JSON.parse(tx)}catch(e){falla='saturado'}}       // Google responde una página de error cuando se satura
   catch(e){falla=e.name==='AbortError'?'lento':'red'}
   finally{clearTimeout(t)}
@@ -135,8 +142,9 @@ function aplicar(d){
  aplicarCola();
 }
 /* Si nada cambió, el servidor responde "igual" sin mandar todo de nuevo (más rápido con muchos conectados). Devuelve true si hubo cambios. */
-async function cargar(centro){const r=rangoDe(centro||S.semana||lunes(new Date())),mismo=S.rango&&S.rango.desde===r.desde&&S.rango.hasta===r.hasta&&S.user;
+async function cargar(centro){const r=rangoDe(centro||S.semana||lunes(new Date())),mismo=S.rango&&S.rango.desde===r.desde&&S.rango.hasta===r.hasta&&S.user,cg=S.cargo||'';
  const d=await api('datos',{...r,firma:mismo?S.firma||'':''});
+ if((S.cargo||'')!==cg)return false;                      // cambió de cargo mientras llegaba: esta respuesta ya no aplica
  if(d&&d.token)guardarToken(d.token);                 // sesión renovada sola: nadie pierde el acceso
  if(d&&d.igual&&mismo)return false;
  S.rango=r;S.firma=d.firma||'';aplicar(d);return true}
@@ -174,7 +182,7 @@ const idNuevo=p=>(p+Date.now().toString(36)+Math.random().toString(36).slice(2,1
 /* Guarda una acción en el teléfono, la muestra de inmediato y la manda al servidor en cuanto hay señal */
 async function encolar(accion,datos){
  if(DEMO){await api(accion,datos);await cargar();return}
- const x={id:idNuevo('Q'),uid:S.user.id,t:Date.now(),accion,datos};
+ const x={id:idNuevo('Q'),uid:S.user.id,t:Date.now(),accion,datos,cargo:S.cargo||''};       // se envía con el cargo con que se capturó
  try{await cola.poner(x)}catch(e){await api(accion,datos,120000);await cargar();return}   // sin almacenamiento local: envío directo
  S.cola.push(x);aplicarCola();procesarCola();
 }
@@ -184,7 +192,7 @@ async function procesarCola(){
  try{S.cola=await cola.todos();
   if(miCola().length){aplicarCola();if($('#modal').classList.contains('hide'))pintar()}
   for(const x of miCola()){
-   try{await api(x.accion,x.datos,120000,x.id);await cola.quitar(x.id);enviadas++}
+   try{await api(x.accion,x.datos,120000,x.id,x.cargo||'');await cola.quitar(x.id);enviadas++}
    catch(e){if(e.red){sinRed=true;break} if(e.message==='SESION') throw e; await cola.quitar(x.id);toast('No se pudo guardar: '+e.message);enviadas++}
   }
   S.cola=await cola.todos();
@@ -205,10 +213,11 @@ function menu(){
  if(['admin','regional'].includes(r)||puedeFarmacia()) m.push(['farmacias',['monitor','subregional'].includes(r)?'Farmacias':'Panel de farmacias']);
  if(jefe()) m.push(['carga','Carga masiva'],['supervision','Supervisión'],['reportes','Reportes']);
  else if(MANDOS_CAMPO.includes(r)) m.push(['carga','Carga masiva']);
+ if(r!=='servidor') m.push(['codigos','Códigos de registro']);
  m.push(['perfil','Mi perfil']);
  return m;
 }
-const TITULOS={inicio:'Inicio',agenda:'Agenda semanal',tareas:'Mis actividades',evidencias:'Evidencias',visitas:'Visitas',campo:'Visitas de supervisión',personal:'Personal',monitores:'Mandos de campo',reportes:'Reportes de avance',supervision:'Supervisión',carga:'Carga masiva de agenda',farmacias:'Visitas a farmacias',salud:'Mi equipo de Salud',perfil:'Mi perfil'};
+const TITULOS={inicio:'Inicio',agenda:'Agenda semanal',tareas:'Mis actividades',evidencias:'Evidencias',visitas:'Visitas',campo:'Visitas de supervisión',personal:'Personal',monitores:'Mandos de campo',reportes:'Reportes de avance',supervision:'Supervisión',carga:'Carga masiva de agenda',farmacias:'Visitas a farmacias',salud:'Mi equipo de Salud',codigos:'Códigos de registro',perfil:'Mi perfil'};
 function ir(v){S.vista=v;S.f={};pintar();window.scrollTo(0,0)}
 function pintar(){
  const pend={personal:S.personal.filter(p=>p.estatus==='Pendiente').length,evidencias:S.evs.filter(e=>e.validacion==='Por validar'&&puedeValidarEv(e,S.acts.find(a=>a.id===e.actividadId))).length,
@@ -221,8 +230,8 @@ function pintar(){
   <div class="pie"><button class="nav" onclick="cerrarSesion()">${ic('salir')}Cerrar sesión</button></div></aside>
  <main class="main"><div class="top"><button id="btnMenu" onclick="cajon(1)" aria-label="Menú">${ic('menu')}</button><h1>${TITULOS[S.vista]}</h1><span id="colaInd" class="badge b-Pendiente ${miCola().length?'':'hide'}">${miCola().length} por enviar</span>
   <button class="yo" onclick="ir('perfil')">${avatar(S.user)}<div style="text-align:left"><b>${esc(S.user.nombre.split(' ').slice(0,2).join(' '))}</b><small>${ROL[S.user.rol]}${S.user.zona?' · '+esc(S.user.zona):S.user.region?' · '+esc(S.user.region):''}</small></div></button></div>
-  <div id="vista"></div></main></div>`;
- ({inicio:vInicio,agenda:vAgenda,tareas:vTareas,evidencias:vEvidencias,visitas:vVisitas,campo:vCampo,personal:vPersonal,monitores:vMonitores,reportes:vReportes,supervision:vSupervision,carga:vCarga,farmacias:vFarmacias,salud:vSalud,perfil:vPerfil})[S.vista]();
+  ${barraCargos()}<div id="vista"></div></main></div>`;
+ ({inicio:vInicio,agenda:vAgenda,tareas:vTareas,evidencias:vEvidencias,visitas:vVisitas,campo:vCampo,personal:vPersonal,monitores:vMonitores,reportes:vReportes,supervision:vSupervision,carga:vCarga,farmacias:vFarmacias,salud:vSalud,codigos:vCodigos,perfil:vPerfil})[S.vista]();
 }
 function cajon(a){$('#side').classList.toggle('abierto',!!a);$('#velo').classList.toggle('abierto',!!a)}
 const dias7=()=>[0,1,2,3,4,5,6].map(i=>mas(S.semana,i));

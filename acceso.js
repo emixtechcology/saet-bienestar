@@ -19,14 +19,14 @@ function formaLogin(){
  ${DEMO?`<div class="demo"><b class="sm">Modo demo · datos de ejemplo</b><p class="sm mute" style="margin:4px 0 10px">Mira el sistema como cada perfil:</p><div class="fila wrap">${Object.keys(ROL).map(r=>`<button class="btn sec ch" onclick="entrarDemo('${r}')">${ROL[r]}</button>`).join('')}</div></div>`:''}`;
 }
 function entrar(b){if(!DEMO&&!navigator.onLine)return toast('Para entrar la primera vez necesitas internet. Después la app funciona sin señal.');ocupado(b,async()=>{const d=await api('login',{usuario:val('lu'),pin:val('lp'),...rangoDe(lunes(new Date()))});iniciar(d.token,d.datos)})}
-async function entrarDemo(rol){S.user=DB.personal.find(p=>p.rol===rol&&p.estatus==='Activo');iniciar('demo',await api('datos',rangoDe(lunes(new Date()))))}
+async function entrarDemo(rol){S.cargo='';S.user=DB.personal.find(p=>p.rol===rol&&p.estatus==='Activo');iniciar('demo',await api('datos',rangoDe(lunes(new Date()))))}
 function guardarToken(t){S.token=t;try{localStorage.setItem('ceiba_t',t)}catch(e){}}
-function iniciar(token,d){guardarToken(token);S.sup=null;S.tabSal=null;S.cargaPers=null;S.rep=null;S.ficha=null;S.avIni=null;S.semana=lunes(new Date());S.rango=rangoDe(S.semana);S.firma=d.firma||'';aplicar(d);S.vista='inicio';S.f={};pintar();procesarCola()}
+function iniciar(token,d){S.cargo=d.usuario?claveCargo(d.usuario):'';guardarToken(token);S.sup=null;S.tabSal=null;S.cargaPers=null;S.rep=null;S.ficha=null;S.avIni=null;S.semana=lunes(new Date());S.rango=rangoDe(S.semana);S.firma=d.firma||'';aplicar(d);S.vista='inicio';S.f={};pintar();procesarCola()}
 /* Botón "Cerrar sesión": pide confirmar; lo que falte por enviar no se borra, queda en el teléfono */
 function cerrarSesion(){const n=miCola().length;cajon(0);
  modal(`<h2>¿Cerrar sesión?</h2><p>${n?`<b>Tienes ${n} ${n===1?'registro':'registros'} por enviar.</b> No se ${n===1?'borra':'borran'}: ${n===1?'queda guardado':'quedan guardados'} en este teléfono y se ${n===1?'envía':'envían'} cuando vuelvas a entrar con tu misma cuenta.`:'Para volver a entrar necesitarás internet, tu CURP y tu PIN.'}</p>
  <div class="fila wrap" style="margin-top:16px"><button class="btn" onclick="salir()">Cerrar sesión</button><button class="btn sec" onclick="cerrar()">Cancelar</button></div>`,420)}
-function salir(){S.token=null;S.user=null;S.firma='';S.farm=null;try{localStorage.removeItem('ceiba_t');localStorage.removeItem('ceiba_c');localStorage.removeItem('saet_farm')}catch(e){}cerrar();pantallaAcceso()}
+function salir(){S.token=null;S.user=null;S.firma='';S.cargo='';S.farm=null;try{localStorage.removeItem('ceiba_t');localStorage.removeItem('ceiba_c');localStorage.removeItem('saet_farm');localStorage.removeItem('saet_cargo')}catch(e){}cerrar();pantallaAcceso()}
 
 async function formaRegistro(){
  ultimaClave='';
@@ -34,7 +34,7 @@ async function formaRegistro(){
  S.selfie=null;
  $('#forma').innerHTML=`<h2>Registro</h2><p class="mute" style="margin-bottom:16px">Solo se hace una vez.</p>
  <div class="campo"><label>¿En qué equipo trabajas? *</label><div class="equipos-reg" id="rEq"><button type="button" class="on" data-e="" onclick="equipoReg('')"><b>Bienestar</b><small>Servidor de la Nación, Promotor UBA, Capturista, Promotor CAR</small></button><button type="button" data-e="Salud" onclick="equipoReg('Salud')"><b>Salud</b><small>Servidor de la Salud</small></button></div></div>
- <div class="campo"><label for="rk">Clave de tu municipio o subregión *</label><input id="rk" style="text-transform:uppercase" placeholder="Te la da tu enlace municipal" autocomplete="off" onchange="revisarClave()" oninput="if(this.value.trim().length>=7)revisarClave()">
+ <div class="campo"><label for="rk">Código de tu municipio o subregión *</label><input id="rk" style="text-transform:uppercase" placeholder="Te la da tu enlace municipal" autocomplete="off" onchange="revisarClave()" oninput="if(this.value.trim().length>=7)revisarClave()">
   <p class="sm" id="rkz" style="margin:6px 2px 0" aria-live="polite"></p></div>
  <div class="fila" style="margin-bottom:14px"><span class="av g" id="selfiePrev">${ic('perfil')}</span><div><label>Foto tipo selfie *</label>
   <label class="btn sec ch" style="display:inline-flex;margin:0">Tomar foto<input type="file" accept="image/*" capture="user" class="hide" onchange="tomarSelfie(this,'selfiePrev')"></label></div></div>

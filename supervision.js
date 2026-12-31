@@ -25,7 +25,7 @@ function agruparSup(personas,clave){
  personas.forEach(p=>{const k=(clave==='region'?p.region:p.zona)||'Mandos de la región',x=g[k]=g[k]||{nombre:k,region:p.region,personas:0,conActividad:0,sinEvidencia:0,servidores:0,snSup:0};
   x.personas++;if(p.asignadas)x.conActividad++;if(p.exigibles>0&&p.conEvidencia===0)x.sinEvidencia++;sumar.forEach(f=>x[f]=(x[f]||0)+(p[f]||0));if(p.rol==='servidor'){x.servidores++;if(p.supervisado)x.snSup++}});
  return Object.values(g).map(x=>{x.avance=x.exigibles?Math.round(x.conEvidencia/x.exigibles*100):null;
-  const resp=S.personal.find(q=>clave==='region'?q.rol==='regional'&&q.region===x.nombre:q.rol==='encargado'&&q.zona===x.nombre)||(clave!=='region'&&S.personal.find(q=>q.rol==='encargado'&&zonaEn(q.zona,x.nombre)));x.responsable=resp?resp.nombre:'';return x});
+  const resp=S.personal.find(q=>clave==='region'?q.rol==='regional'&&q.region===x.nombre:cargosDe(q).some(c=>c.rol==='encargado'&&c.zona===x.nombre))||(clave!=='region'&&S.personal.find(q=>cargosDe(q).some(c=>c.rol==='encargado'&&zonaEn(c.zona,x.nombre))));x.responsable=resp?resp.nombre:'';return x});
 }
 function entrarGrupo(nombre){const R=S.sup;if(nombre==='Mandos de la región')return;
  if(R.agrupar==='region'){R.sel='r:'+nombre;R.agrupar='zona'}else{R.sel='z:'+nombre;R.agrupar='persona'}
